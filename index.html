@@ -316,9 +316,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <script>
 /* ================= Pine-lite engine ================= */
 const PINE=(()=>{'use strict';
-const TYPES=new Set(['int','float','bool','string','color','series','simple','const']);
+const TYPES=new Set(['int','float','bool','string','color','series','simple','const','table','line','label','box','linefill','polyline','array','matrix','map']);
 const COLORS={red:'#F23645',green:'#089981',blue:'#2962FF',orange:'#FF9800',yellow:'#FFEB3B',purple:'#9C27B0',aqua:'#00BCD4',lime:'#00E676',white:'#FFFFFF',black:'#363A45',gray:'#787B86',silver:'#B2B5BE',teal:'#00897B',navy:'#311B92',maroon:'#880E4F',olive:'#808000',fuchsia:'#E040FB'};
-const NOOP=/^(plotcandle|plotbar|barcolor|fill|label\.|line\.|box\.|table\.|log\.|linefill\.|polyline\.|runtime\.|strategy\.risk\.)/;
+const NOOP=/^(plotcandle|plotbar|fill|label\.|line\.|box\.|table\.|log\.|linefill\.|polyline\.|runtime\.|strategy\.risk\.)/;
 const SERIES=new Set(['open','high','low','close','volume','hl2','hlc3','ohlc4','hlcc4','time','bar_index']);
 function perr(line,msg){const e=new Error(msg);e.line=line;return e}
 
@@ -343,7 +343,8 @@ function lex(src){
  const res=[];
  for(const L of lines){const toks=tokenize(L.text,L.line),prev=res[res.length-1];
   const last=prev&&prev.toks[prev.toks.length-1];
-  if(prev&&(prev.depth>0||(L.indent>prev.indent&&L.indent%4!==0)||(last&&(last.t==='op'||last.t==='id')&&CONT.has(last.v)))){prev.toks.push(...toks);prev.depth=depthOf(prev.toks);continue}
+  const hdr=prev&&prev.depth===0&&!(last&&(last.t==='op'||last.t==='id')&&CONT.has(last.v))&&((prev.toks[0].t==='id'&&['if','else','for','while'].includes(prev.toks[0].v))||(last&&last.t==='op'&&last.v==='=>'));
+  if(prev&&!(hdr&&L.indent>prev.indent)&&(prev.depth>0||(L.indent>prev.indent&&L.indent%4!==0)||(last&&(last.t==='op'||last.t==='id')&&CONT.has(last.v)))){prev.toks.push(...toks);prev.depth=depthOf(prev.toks);continue}
   res.push({indent:L.indent,toks,line:L.line,depth:depthOf(toks)})}
  return res}
 
@@ -413,6 +414,7 @@ function run(ast,bars,opt){
  const vals=Object.create(null),isVar=Object.create(null),inited=new Set(),st=Object.create(null);
  const meta={title:'Script',kind:null,overlay:true,inputs:[],seen:new Set()};const plots=new Map();
  let i=0,inpN=0,plotN=0;
+ const lines=[];let maxLines=50,barCol=null;const TZC=Object.create(null);
  const shapes=new Map(),hlines=new Map(),aconds=new Map();let bgArr=null,acalls=null,FN=0;const fstack=[];
  const BR={pyr:1,orders:{},cap:opt.cap||10000,cash:0,pos:null,pend:null,pClose:false,exits:{},trades:[],eq:[],peak:0,mdd:0,qType:'fixed',qVal:1,init:false};
  const fin=Number.isFinite,truthy=v=>v===true||(typeof v==='number'&&fin(v)&&v!==0);
@@ -431,10 +433,11 @@ function run(ast,bars,opt){
  function smaW(b,len){const n0=b.length;if(len<1||n0<len)return NaN;let s=0;for(let j=n0-len;j<n0;j++){const x=b[j];if(!fin(x))return NaN;s+=x}return s/len}
  function stdevW(b,len){const w=win(b,len);if(!w)return NaN;let m=0;for(const x of w)m+=x;m/=len;let s=0;for(const x of w)s+=(x-m)**2;return Math.sqrt(s/len)}
  const BV={'last_bar_index':()=> n-1,'timenow':()=> Date.now(),'hour':()=> new Date(bars[i].t).getUTCHours(),'minute':()=> new Date(bars[i].t).getUTCMinutes(),'dayofweek':()=> new Date(bars[i].t).getUTCDay()+1,'dayofmonth':()=> new Date(bars[i].t).getUTCDate(),'month':()=> new Date(bars[i].t).getUTCMonth()+1,'year':()=> new Date(bars[i].t).getUTCFullYear(),'ta.tr':()=> trAt(i),'syminfo.mintick':()=> mintick,'syminfo.ticker':()=> opt.ticker||'','syminfo.tickerid':()=> opt.ticker||'','timeframe.period':()=> opt.tf||'','timeframe.isintraday':()=> opt.tf!=='1D','barstate.islast':()=> i===n-1,'barstate.isfirst':()=> i===0,'barstate.isconfirmed':()=> i<n-1,'barstate.isrealtime':()=> i===n-1,'strategy.long':()=>'long','strategy.short':()=>'short','strategy.fixed':()=>'fixed','strategy.cash':()=>'cash','strategy.percent_of_equity':()=>'percent_of_equity','strategy.position_size':()=> BR.pos?BR.pos.dir*BR.pos.qty:0,'strategy.position_avg_price':()=> BR.pos?BR.pos.entry:NaN,'strategy.equity':()=> BR.cash+(BR.pos?(bars[i].c-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0),'strategy.netprofit':()=> BR.cash-BR.cap,'strategy.openprofit':()=> BR.pos?(bars[i].c-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0,'strategy.initial_capital':()=> BR.cap,'strategy.opentrades':()=> BR.pos?1:0,'strategy.closedtrades':()=> BR.trades.length,'strategy.wintrades':()=> BR.trades.filter(t=>t.pnl>0).length,'strategy.losstrades':()=> BR.trades.filter(t=>t.pnl<=0).length};
+ BV['syminfo.timezone']=()=>'Etc/UTC';BV['timezone']=()=>'Etc/UTC';
  const SIDX={open:0,high:1,low:2,close:3,volume:4,hl2:5,hlc3:6,ohlc4:7,hlcc4:8,time:9,bar_index:10};
  function getVar(name,node){const v=vals[name];if(v!==undefined){const x=v[i];return x===undefined?NaN:x}if(SERIES.has(name))return bAt(name,i);const f=BV[name];if(f)return f();
   if(name.startsWith('color.')&&COLORS[name.slice(6)])return COLORS[name.slice(6)];
-  if(/^(shape|location|size|plot|hline|display|xloc|yloc|extend|position|text|font|label|line|alert|barmerge|order|scale|currency|dayofweek)\.\w+$/.test(name))return name;
+  if(/^(shape|location|size|plot|hline|display|xloc|yloc|extend|position|text|font|label|line|alert|barmerge|order|scale|currency|dayofweek|format|session|adjustment)\.\w+$/.test(name))return name;
   throw perr(node.line,'Không tìm thấy biến "'+name+'"')}
  const CC=new Map();
  function C(node){let f=CC.get(node);if(!f){f=mk(node);CC.set(node,f)}return f}
@@ -474,11 +477,11 @@ function run(ast,bars,opt){
    if(!h){if(NOOP.test(f))return()=>{for(let k=0;k<na;k++)af[k]();return NaN};return()=>{throw perr(node.line,'Hàm "'+f+'" chưa được hỗ trợ')}}
    return()=>{const A=new Array(na);for(let k=0;k<na;k++)A[k]=af[k]();let Nd=EMPTY;if(nn2){Nd={};for(let k=0;k<nn2;k++)Nd[nk[k]]=nf[k]()}cur=node;return h(node,A,Nd,f)}}}
   throw perr(node.line,'Biểu thức không hỗ trợ')}
- const H_212200231=(node,A,Nd,f)=>{if(!BR.init){BR.init=true;meta.kind=f==='strategy'?'strategy':'indicator';meta.title=String(ga(A,Nd,0,'title','Script'));meta.overlay=Nd.overlay!==undefined?truthy(Nd.overlay):false;if(f==='strategy'){if(!opt.forceCap&&fin(num(Nd.initial_capital)))BR.cap=num(Nd.initial_capital);if(Nd.default_qty_type)BR.qType=String(Nd.default_qty_type);if(fin(num(Nd.default_qty_value)))BR.qVal=num(Nd.default_qty_value);if(fin(num(Nd.pyramiding)))BR.pyr=Math.max(1,Math.round(num(Nd.pyramiding)))}BR.cash=BR.cap;BR.peak=BR.cap;BR.eq.push({t:bars[0].t,v:BR.cap})}return NaN;
+ const H_212200231=(node,A,Nd,f)=>{if(!BR.init){BR.init=true;meta.kind=f==='strategy'?'strategy':'indicator';meta.title=String(ga(A,Nd,0,'title','Script'));meta.overlay=Nd.overlay!==undefined?truthy(Nd.overlay):false;if(f==='strategy'){if(!opt.forceCap&&fin(num(Nd.initial_capital)))BR.cap=num(Nd.initial_capital);if(Nd.default_qty_type)BR.qType=String(Nd.default_qty_type);if(fin(num(Nd.default_qty_value)))BR.qVal=num(Nd.default_qty_value);if(fin(num(Nd.max_lines_count)))maxLines=Math.max(1,Math.min(500,num(Nd.max_lines_count)));if(fin(num(Nd.pyramiding)))BR.pyr=Math.max(1,Math.round(num(Nd.pyramiding)))}BR.cash=BR.cap;BR.peak=BR.cap;BR.eq.push({t:bars[0].t,v:BR.cap})}return NaN;
 };
  const H_100149220=(node,A,Nd,f)=>{{
    const def=ga(A,Nd,0,'defval',NaN),title=String(ga(A,Nd,1,'title','Input '+(++inpN)));
-   if(!meta.seen.has(title)){meta.seen.add(title);const ty=f==='input.int'?'int':f==='input.float'?'float':f==='input.bool'?'bool':typeof def==='boolean'?'bool':typeof def==='string'?'string':(f==='input'&&Number.isInteger(def)?'int':typeof def==='number'?'float':'string');meta.inputs.push({key:title,type:ty,def,min:num(Nd.minval),max:num(Nd.maxval),step:num(Nd.step),options:Array.isArray(Nd.options)?Nd.options:null})}
+   if(!meta.seen.has(title)){meta.seen.add(title);const ty=f==='input.color'?'color':f==='input.int'?'int':f==='input.float'?'float':f==='input.bool'?'bool':typeof def==='boolean'?'bool':typeof def==='string'?'string':(f==='input'&&Number.isInteger(def)?'int':typeof def==='number'?'float':'string');meta.inputs.push({key:title,type:ty,def,min:num(Nd.minval),max:num(Nd.maxval),step:num(Nd.step),options:Array.isArray(Nd.options)?Nd.options:null})}
    const o=inputsOv[title];if(o===undefined||f==='input.color')return def;
    if(typeof def==='number'){const x=Number(o);return fin(x)?(f==='input.int'?Math.round(x):x):def}if(typeof def==='boolean')return!!o;return String(o)}
 };
@@ -606,6 +609,30 @@ function run(ast,bars,opt){
   BR.exits[key]={id:String(ga(A,Nd,0,'id')),profit:num(ga(A,Nd,4,'profit')),limit:num(ga(A,Nd,5,'limit')),loss:num(ga(A,Nd,6,'loss')),stop:num(ga(A,Nd,7,'stop')),trailPx:num(ga(A,Nd,8,'trail_price')),trailPts:num(ga(A,Nd,9,'trail_points')),trailOff:num(ga(A,Nd,10,'trail_offset')),bar:old&&old.bar<i?old.bar:i};return NaN};
  H['strategy.cancel']=(node,A,Nd)=>{const id=String(ga(A,Nd,0,'id'));delete BR.orders[id];if(BR.pend&&BR.pend.id===id)BR.pend=null;return NaN};
  H['strategy.cancel_all']=()=>{BR.orders={};BR.pend=null;return NaN};
+ function tzOff(t,tz){if(!tz)return 0;tz=String(tz).trim();let m=/^(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$/i.exec(tz);if(m)return(m[1]==='-'?-1:1)*(+m[2]*60+(+m[3]||0));if(/^(UTC|GMT|Etc\/UTC)$/i.test(tz))return 0;
+  let c=TZC[tz];if(!c){let f;try{f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'})}catch(e){throw perr(cur&&cur.line,'Múi giờ không hợp lệ: "'+tz+'" (ví dụ đúng: "Asia/Ho_Chi_Minh" hoặc "GMT+7")')}c=TZC[tz]={f,memo:new Map()}}
+  const key=Math.floor(t/36e5);let o=c.memo.get(key);if(o===undefined){const p={};for(const x of c.f.formatToParts(new Date(key*36e5)))p[x.type]=x.value;o=Math.round((Date.UTC(+p.year,+p.month-1,+p.day,(+p.hour)%24,+p.minute)-key*36e5)/6e4);c.memo.set(key,o)}return o}
+ function tzDate(A,Nd){const t0=num(ga(A,Nd,0,'time'));const t=fin(t0)?t0:bars[i].t;return new Date(t+tzOff(t,ga(A,Nd,1,'timezone',''))*6e4)}
+ H['hour']=(node,A,Nd)=>tzDate(A,Nd).getUTCHours();
+ H['minute']=(node,A,Nd)=>tzDate(A,Nd).getUTCMinutes();
+ H['second']=(node,A,Nd)=>tzDate(A,Nd).getUTCSeconds();
+ H['dayofmonth']=(node,A,Nd)=>tzDate(A,Nd).getUTCDate();
+ H['dayofweek']=(node,A,Nd)=>tzDate(A,Nd).getUTCDay()+1;
+ H['month']=(node,A,Nd)=>tzDate(A,Nd).getUTCMonth()+1;
+ H['year']=(node,A,Nd)=>tzDate(A,Nd).getUTCFullYear();
+ H['timestamp']=(node,A)=>{if(A.length>=5){let tz='',a=A;if(typeof A[0]==='string'){tz=A[0];a=A.slice(1)}const u=Date.UTC(num(a[0]),num(a[1])-1,num(a[2]),num(a[3])||0,num(a[4])||0,num(a[5])||0);return u-tzOff(u,tz)*6e4}return Date.parse(String(A[0]))};
+ function fmtNum(v,f){if(typeof v!=='number')return String(v);if(!fin(v))return'NaN';if(f==null)return String(Math.round(v*1e10)/1e10);f=String(f);
+  if(f==='format.mintick'){const d=Math.max(0,Math.round(-Math.log10(mintick)));return v.toFixed(d)}if(f==='format.percent')return v.toFixed(2)+'%';if(f==='format.volume'){const a=Math.abs(v);return a>=1e9?(v/1e9).toFixed(2)+'B':a>=1e6?(v/1e6).toFixed(2)+'M':a>=1e3?(v/1e3).toFixed(2)+'K':v.toFixed(0)}
+  const m=/^([#0,]*)(?:\.([#0]*))?$/.exec(f);if(!m)return String(v);const ip=m[1].replace(/,/g,''),dp=m[2]||'',minD=(dp.match(/0/g)||[]).length,maxD=dp.length,minI=(ip.match(/0/g)||[]).length;
+  let r=v.toFixed(maxD);if(maxD>minD){r=r.replace(new RegExp('0{1,'+(maxD-minD)+'}$'),'');if(r.endsWith('.'))r=r.slice(0,-1)}const neg=r[0]==='-';if(neg)r=r.slice(1);let [a,b]=r.split('.');a=a.padStart(minI,'0');if(m[1].includes(','))a=a.replace(/\B(?=(\d{3})+(?!\d))/g,',');return(neg?'-':'')+a+(b?'.'+b:'')}
+ H['str.tostring']=(node,A,Nd)=>fmtNum(A[0],ga(A,Nd,1,'format',undefined));
+ H['str.format']=(node,A)=>String(A[0]).replace(/\{(\d+)(?:,[^}]*)?\}/g,(x,k)=>{const v=A[+k+1];return v===undefined?x:fmtNum(v)});
+ H['str.length']=(node,A)=>String(A[0]).length;H['str.contains']=(node,A)=>String(A[0]).includes(String(A[1]));H['str.upper']=(node,A)=>String(A[0]).toUpperCase();H['str.lower']=(node,A)=>String(A[0]).toLowerCase();
+ H['barcolor']=(node,A,Nd)=>{const c=ga(A,Nd,0,'color',undefined);if(typeof c==='string'){if(!barCol)barCol=new Array(n).fill(null);barCol[i]=c}return NaN};
+ const msBar=n>1?(bars[n-1].t-bars[0].t)/(n-1):6e4;
+ const xT=(x,useTime)=>{if(useTime)return x;const k=Math.round(x);if(k>=0&&k<n)return bars[k].t;return k<0?bars[0].t+k*msBar:bars[n-1].t+(k-n+1)*msBar};
+ H['line.new']=(node,A,Nd)=>{const xl=String(ga(A,Nd,4,'xloc','xloc.bar_index')),bt=xl==='xloc.bar_time';const x1=num(ga(A,Nd,0,'x1')),y1=num(ga(A,Nd,1,'y1')),x2=num(ga(A,Nd,2,'x2')),y2=num(ga(A,Nd,3,'y2'));if(![x1,y1,x2,y2].every(fin))return NaN;
+  const col=ga(A,Nd,6,'color',undefined),stl=String(ga(A,Nd,7,'style','line.style_solid'));lines.push({t1:xT(x1,bt),p1:y1,t2:xT(x2,bt),p2:y2,ext:String(ga(A,Nd,5,'extend','extend.none')).replace('extend.',''),color:typeof col==='string'?col:'#2962FF',style:stl.replace('line.style_',''),w:fin(num(ga(A,Nd,8,'width')))?num(ga(A,Nd,8,'width')):1});if(lines.length>maxLines)lines.shift();return lines.length};
  function call(node){
   const f=node.f;
   if(f==='input.source'||(f==='input'&&node.args[0]&&node.args[0].k==='id'&&SERIES.has(node.args[0].name))){const a0=node.args[0]||node.named.defval;const def=a0&&a0.k==='id'?a0.name:'close';const tn=node.named.title||node.args[1];const title=tn?String(ev(tn)):'Input '+(++inpN);if(!meta.seen.has(title)){meta.seen.add(title);meta.inputs.push({key:title,type:'source',def})}const o=inputsOv[title];return bAt(SERIES.has(o)?o:def,i)}
@@ -655,7 +682,7 @@ function run(ast,bars,opt){
   if((i&1023)===0&&Date.now()-t0>20000)throw perr(1,'Script chạy quá lâu (>20 giây)')}
  let open=null;if(BR.pos&&n){i=n-1;const p=BR.pos;open={dir:p.dir,pnl:(bars[n-1].c-p.dir*hs-p.entry)*p.dir*p.qty};closePos(bars[n-1].c-p.dir*hs,'Đang mở')}
  delete meta.seen;
- return{shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal}}
+ return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal}}
 return{parse,run}})();
 
 </script>
@@ -962,6 +989,9 @@ function pseries(c,q,a,b,X,Y,base){const arr=q.vals;if(!arr)return;const st=q.st
  if(!q.cols){c.strokeStyle=q.color;c.beginPath();let on=false,py=0;for(let i=Math.max(0,a-1);i<=hiI;i++){const v=arr[i];if(!ok(v)){on=false;continue}const x=X(i),y=Y(v);if(!on)c.moveTo(x,y);else if(step){c.lineTo(x,py);c.lineTo(x,y)}else c.lineTo(x,y);on=true;py=y}c.stroke();
   if(st==='area'){c.globalAlpha=.12;c.fillStyle=q.color;let s0=-1;for(let i=Math.max(0,a-1);i<=hiI+1;i++){const v=i<=hiI?arr[i]:NaN;if(ok(v)&&s0<0)s0=i;if(!ok(v)&&s0>=0){c.beginPath();c.moveTo(X(s0),Y(arr[s0]));for(let j=s0+1;j<i;j++)c.lineTo(X(j),Y(arr[j]));c.lineTo(X(i-1),Y(base));c.lineTo(X(s0),Y(base));c.closePath();c.fill();s0=-1}}c.globalAlpha=1}return}
  for(let i=Math.max(1,a);i<=hiI;i++){const v=arr[i],u=arr[i-1];if(!ok(v)||!ok(u))continue;c.strokeStyle=q.cols[i]||q.color;c.beginPath();const x0=X(i-1),x1=X(i),y0=Y(u),y1=Y(v);c.moveTo(x0,y0);if(step)c.lineTo(x1,y0);c.lineTo(x1,y1);c.stroke()}}
+function drawLines(c,p,g,y){const L=S.pineLines;if(!L||!L.length)return;for(const l of L){let x1=g.x(tToIdx(l.t1)),x2=g.x(tToIdx(l.t2)),y1=y(l.p1),y2=y(l.p2);
+  if(l.ext!=='none'){if(Math.abs(x2-x1)<1e-6){if(l.ext==='both'){y1=p.y;y2=p.y+p.h}}else{const k=(y2-y1)/(x2-x1);if(l.ext==='both'||l.ext==='left'){const xl=Math.min(x1,x2);const nx=0;if(x1<=x2){y1=y1+k*(nx-x1);x1=nx}else{y2=y2+k*(nx-x2);x2=nx}}if(l.ext==='both'||l.ext==='right'){const nx=g.pw;if(x2>=x1){y2=y2+k*(nx-x2);x2=nx}else{y1=y1+k*(nx-x1);x1=nx}}}}
+  if(Math.max(x1,x2)<0||Math.min(x1,x2)>g.pw)continue;c.strokeStyle=l.color;c.lineWidth=l.w;c.setLineDash(l.style==='dashed'?[6,4]:l.style==='dotted'?[2,3]:[]);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([])}}
 const SZ={tiny:3,small:5,normal:7,large:10,huge:14,auto:5};
 function bgFill(c,arr,a,b,g,top,h){if(!arr)return;let run0=-1,col=null;const flush=e=>{if(run0<0)return;const x0=g.x(run0)-g.sp/2,x1=g.x(e)+g.sp/2;c.fillStyle=col;if(!/rgba/.test(col))c.globalAlpha=.18;c.fillRect(x0,top,x1-x0,h);c.globalAlpha=1;run0=-1};for(let i=a;i<=b;i++){const v=arr[i]||null;if(v!==col){flush(i-1);col=v;if(v)run0=i}}flush(b)}
 function drawShapes(c,p,g,a,b,y){const B=S.bars;if(!S.pineShapes)return;c.textAlign='center';
@@ -1011,10 +1041,12 @@ function drawMain(c,p,g,a,b){
  for(const it of ovs){const d=IND[it.id];if(!d.fill)continue;const r=S.res[it.u]||{},U=r[d.fill[0]],Lw=r[d.fill[1]];if(!U||!Lw)continue;c.beginPath();let started=false;const pts=[];for(let i=Math.max(0,a-1);i<=Math.min(n-1,b+1);i++){if(ok(U[i])&&ok(Lw[i])){pts.push(i);const X=g.x(i),Y=y(U[i]);if(!started){c.moveTo(X,Y);started=true}else c.lineTo(X,Y)}}for(let j=pts.length-1;j>=0;j--)c.lineTo(g.x(pts[j]),y(Lw[pts[j]]));c.closePath();c.globalAlpha=.07;c.fillStyle=it.c[d.fill[0]]||'#2196f3';if(started)c.fill();c.globalAlpha=1}
  if(isPine()&&S.pineMeta&&S.pineMeta.overlay)bgFill(c,S.pineBg,a,b,g,p.y,p.h);
  const bw=Math.max(1,Math.floor(g.sp*0.72));
- for(let i=a;i<=b;i++){const k=B[i],xx=Math.round(g.x(i)),yh=Math.round(y(k.h)),yl=Math.round(y(k.l));c.fillStyle=k.c>=k.o?C.up:C.down;c.fillRect(xx,yh,1,Math.max(1,yl-yh));if(bw>2){const t=Math.round(y(Math.max(k.o,k.c))),bt=Math.round(y(Math.min(k.o,k.c)));c.fillRect(xx-Math.floor(bw/2),t,bw,Math.max(1,bt-t))}}
+ const pbc=isPine()&&S.pineMeta&&S.pineBar;
+ for(let i=a;i<=b;i++){const k=B[i],xx=Math.round(g.x(i)),yh=Math.round(y(k.h)),yl=Math.round(y(k.l));c.fillStyle=(pbc&&pbc[i])||(k.c>=k.o?C.up:C.down);c.fillRect(xx,yh,1,Math.max(1,yl-yh));if(bw>2){const t=Math.round(y(Math.max(k.o,k.c))),bt=Math.round(y(Math.min(k.o,k.c)));c.fillRect(xx-Math.floor(bw/2),t,bw,Math.max(1,bt-t))}}
  for(const it of ovs){const r=S.res[it.u]||{};for(const o of IND[it.id].out)pline(c,r[o.k],a,b,g.x,y,it.c[o.k]||o.c,1.5)}
  for(const q of pov)pseries(c,q,a,b,g.x,y,lo);
  if(isPine()&&S.pineMeta&&S.pineMeta.overlay&&S.pineH)for(const hl of S.pineH){const yy=Math.round(y(hl.price))+.5;c.strokeStyle=hl.color;c.lineWidth=1;c.setLineDash([5,4]);c.beginPath();c.moveTo(0,yy);c.lineTo(g.pw,yy);c.stroke();c.setLineDash([])}
+ if(isPine())drawLines(c,p,g,y);
  if(isPine())drawShapes(c,p,g,a,b,y);
  if(g.sp>=1.2)for(const t of S.trades){const i1=tToIdx(t.tIn),i2=tToIdx(t.tOut);if(i2<a-1||i1>b+1)continue;const x1=g.x(i1),x2=g.x(i2),col=t.dir>0?C.up:C.down;c.strokeStyle=t.pnl>=0?C.up:C.down;c.lineWidth=1;c.globalAlpha=.65;c.setLineDash([3,3]);c.beginPath();c.moveTo(x1,y(t.entry));c.lineTo(x2,y(t.exit));c.stroke();c.setLineDash([]);c.globalAlpha=1;const bi=Math.max(0,Math.min(n-1,Math.round(i1))),bar=B[bi];c.fillStyle=col;c.beginPath();if(t.dir>0){const yy=y(bar.l)+12;c.moveTo(x1,yy-6);c.lineTo(x1-5,yy+3);c.lineTo(x1+5,yy+3)}else{const yy=y(bar.h)-12;c.moveTo(x1,yy+6);c.lineTo(x1-5,yy-3);c.lineTo(x1+5,yy-3)}c.fill();c.fillStyle=t.pnl>=0?C.up:C.down;c.beginPath();c.arc(x2,y(t.exit),3,0,Math.PI*2);c.fill()}
  const ds=S.draft?S.drawings.concat([S.draft]):S.drawings;c.strokeStyle=C.draw;c.fillStyle=C.draw;c.lineWidth=1.5;
@@ -1081,7 +1113,7 @@ function updateLegends(){if(!S.leg)return;const n=S.bars.length,H=S.leg.head;H.r
  if(S.leg.pine){const el=S.leg.pine;el.replaceChildren();if(S.pinePlots)for(const q of S.pinePlots.slice(0,6)){const v=q.vals[i];el.append(span(S.pineMeta&&S.pineMeta.overlay?fp(v):fsmart(v),'',q.color))}}}
 function updateQuote(){const n=S.bars.length,s=sym();$('qName').textContent=s.name;$('nbars').textContent=n?n.toLocaleString('vi-VN')+' nến':'';if(!n){$('qPx').textContent='—';$('qChg').textContent='—';return}const last=S.bars[n-1];if(S.qPrev!=null&&last.c!==S.qPrev){$('qPx').style.color=last.c>S.qPrev?S.col.up:S.col.down;clearTimeout(updateQuote.t);updateQuote.t=setTimeout(()=>{$('qPx').style.color=''},600)}S.qPrev=last.c;const day=new Date(last.t).toDateString();let f=n-1;while(f>0&&new Date(S.bars[f-1].t).toDateString()===day)f--;const base=S.tf==='1d'?(n>1?S.bars[n-2].c:last.o):S.bars[f].o,ch=last.c-base;$('qPx').textContent=fp(last.c);const q=$('qChg');q.textContent=(ch>=0?'+':'')+fp(ch)+' ('+(ch>=0?'+':'')+fn(base?ch/base*100:0)+'%) '+(S.tf==='1d'?'so với phiên trước':'từ đầu ngày');q.className='chg '+(ch>=0?'pos':'neg')}
 
-function pineArrs(){const L=[];if(S.pinePlots)for(const q of S.pinePlots){L.push([q,'vals',NaN]);if(q.cols)L.push([q,'cols',null])}if(S.pineShapes)for(const x of S.pineShapes)L.push([x,'v',NaN],[x,'c',null]);if(S.pineBg)L.push([S,'pineBg',null]);return L}
+function pineArrs(){const L=[];if(S.pinePlots)for(const q of S.pinePlots){L.push([q,'vals',NaN]);if(q.cols)L.push([q,'cols',null])}if(S.pineShapes)for(const x of S.pineShapes)L.push([x,'v',NaN],[x,'c',null]);if(S.pineBg)L.push([S,'pineBg',null]);if(S.pineBar)L.push([S,'pineBar',null]);return L}
 function pineShift(k){for(const[o,key,f]of pineArrs())o[key]=new Array(k).fill(f).concat(o[key])}
 function pineTrim(k){for(const[o,key]of pineArrs())o[key].splice(0,k)}
 /* ================= data: generic ================= */
@@ -1129,7 +1161,7 @@ function startDemo(g){const s=sym(),vol=(s.base||3680)*0.00015;S.feed.demo=setIn
 
 /* ---- load ---- */
 async function loadData(){
- const g=++S.gen;stopFeed();const s=sym();S.trades=[];S.eq=[];S.bt=null;S.alPrev=null;S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pAlertBase=null;S.olderBusy=false;S.noOlder=false;S.histReady=false;$('btnOlder').classList.remove('busy');renderAlerts();S.drawings=LS.get('xt4_draw_'+S.sym,[]);
+ const g=++S.gen;stopFeed();const s=sym();S.trades=[];S.eq=[];S.bt=null;S.alPrev=null;S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pineBar=null;S.pineLines=null;S.pAlertBase=null;S.olderBusy=false;S.noOlder=false;S.histReady=false;$('btnOlder').classList.remove('busy');renderAlerts();S.drawings=LS.get('xt4_draw_'+S.sym,[]);
  const cache=s.src==='demo'?null:LS.get(cacheKey(),null);S.bars=Array.isArray(cache)?cache.filter(okBar):[];S.emptyMsg='Đang tải dữ liệu '+s.short+'…';S.dirty=true;S.forceCalc=true;resetView();renderBt();buildLegends();
  if(s.src==='demo'){S.bars=genDemo(s,Math.min(S.maxBars,20000));S.dirty=true;S.forceCalc=true;resetView();runBtSoon(0);startDemo(g);setLive('warn','MÔ PHỎNG · 1s');status('Dữ liệu MÔ PHỎNG, không phải giá thật. Chọn XAUUSDT để xem giá realtime.','warn');return}
  if(s.src==='td'&&!S.key){S.emptyMsg='Cần API key Twelve Data – bấm ⚙, hoặc chọn XAUUSDT (Binance, miễn phí).';setLive('warn','CẦN API KEY');status(S.emptyMsg,'warn');schedule();openSet();return}
@@ -1162,8 +1194,8 @@ let pineCache={code:null,ast:null};
 function pineAst(code){if(pineCache.code!==code){const ast=PINE.parse(code);pineCache={code,ast}}return pineCache.ast}
 function runPineBT(){const Pp=S.strat.p;if(S.bars.length<2){S.trades=[];S.eq=[];S.bt=null;renderBt('Chưa có dữ liệu.');return}let r;
  try{r=PINE.run(pineAst(Pp.code||''),S.bars,{inputs:Pp.inputs||{},cap:S.forceCap||S.risk.cap,forceCap:!!S.forceCap,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short})}
- catch(e){S.pineErr=e;S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.trades=[];S.eq=[];S.bt=null;STR.pine.name=Pp.name||'Pine Script';renderBt('Lỗi Pine'+(e.line?' – dòng '+e.line:'')+': '+e.message);pineReport();buildLegends();schedule();return}
- S.pineErr=null;S.pineMeta=r.meta;S.pinePlots=r.plots.map((p,k)=>({title:p.title,color:p.color||PAL[k%PAL.length],vals:p.vals,cols:p.cols,style:p.style,lw:p.lw}));S.pineShapes=r.shapes;S.pineBg=r.bg;S.pineH=r.hlines;pineAlerts(r);STR.pine.name=r.meta.title;
+ catch(e){S.pineErr=e;S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pineBar=null;S.pineLines=null;S.trades=[];S.eq=[];S.bt=null;STR.pine.name=Pp.name||'Pine Script';renderBt('Lỗi Pine'+(e.line?' – dòng '+e.line:'')+': '+e.message);pineReport();buildLegends();schedule();return}
+ S.pineErr=null;S.pineMeta=r.meta;S.pinePlots=r.plots.map((p,k)=>({title:p.title,color:p.color||PAL[k%PAL.length],vals:p.vals,cols:p.cols,style:p.style,lw:p.lw}));S.pineShapes=r.shapes;S.pineBg=r.bg;S.pineH=r.hlines;S.pineBar=r.barcol;S.pineLines=r.lines;pineAlerts(r);STR.pine.name=r.meta.title;
  const qd=r.qType==='percent_of_equity'?fn(r.qVal,0)+'% vốn':r.qType==='cash'?fn(r.qVal)+' USD':fn(r.qVal,r.qVal%1?2:0)+' (cố định)';
  if(r.meta.kind==='indicator'){S.trades=[];S.eq=[];S.bt=null;renderBt('Script là indicator() nên chỉ vẽ lên biểu đồ, không có giao dịch. Đổi thành strategy() để backtest.')}
  else{S.trades=r.trades;S.eq=r.eq;S.bt={end:r.end,mdd:r.mdd,open:r.open,cap:r.cap,q:qd};renderBt()}
@@ -1183,8 +1215,8 @@ function drawEq(){const{c,w,h}=prepCanvas(cvEq),C=S.col||(readCss(),S.col);c.fil
 function renderTrades(){const tb=$('trBody');tb.replaceChildren();if(!S.trades.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='note';td.textContent=S.strat?'Chưa có giao dịch.':'Hãy thêm chiến lược để xem danh sách lệnh.';tr.append(td);tb.append(tr);return}const list=S.trades.slice(-300).reverse(),base=S.trades.length;list.forEach((t,j)=>{const tr=document.createElement('tr');[String(base-j),t.dir>0?'BUY':'SELL',fp(t.entry),fp(t.exit),(t.pnl>=0?'+':'')+fn(t.pnl),t.reason].forEach((v,k)=>{const td=document.createElement('td');td.textContent=v;if(k===1)td.className=t.dir>0?'pos':'neg';if(k===4)td.className=t.pnl>=0?'pos':'neg';if(k===2||k===3)td.title=tFull(k===2?t.tIn:t.tOut);tr.append(td)});tb.append(tr)})}
 function exportCsv(){if(!S.trades.length){toast('Chưa có giao dịch để xuất.');return}const iso=t=>new Date(t).toISOString();const rows=[['entry_time','exit_time','side','entry','exit','qty','pnl_usd','reason'].join(',')].concat(S.trades.map(t=>[iso(t.tIn),iso(t.tOut),t.dir>0?'BUY':'SELL',t.entry.toFixed(6),t.exit.toFixed(6),t.qty.toFixed(6),t.pnl.toFixed(2),'"'+String(t.reason).replace(/"/g,'""')+'"'].join(',')));const blob=new Blob([rows.join('\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='backtest_'+sym().short+'_'+S.tf+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function saveStrat(){LS.set('xt4_strat',S.strat);LS.set('xt4_risk',S.risk)}
-function setStrat(id){S.strat={id,p:defaults(STR[id].params)};S.bt=null;S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pineMeta=null;S.pineErr=null;saveStrat();buildLegends();runBtSoon(0);toast('Đã thêm chiến lược: '+STR[id].name);showTab('bt')}
-function removeStrat(){if(!S.strat)return;S.strat=null;S.bt=null;S.trades=[];S.eq=[];S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pineMeta=null;S.pineErr=null;saveStrat();buildLegends();renderBt();pineReport();schedule();toast('Đã gỡ chiến lược')}
+function setStrat(id){S.strat={id,p:defaults(STR[id].params)};S.bt=null;S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pineBar=null;S.pineLines=null;S.pineMeta=null;S.pineErr=null;saveStrat();buildLegends();runBtSoon(0);toast('Đã thêm chiến lược: '+STR[id].name);showTab('bt')}
+function removeStrat(){if(!S.strat)return;S.strat=null;S.bt=null;S.trades=[];S.eq=[];S.pinePlots=null;S.pineShapes=null;S.pineBg=null;S.pineH=null;S.pineBar=null;S.pineLines=null;S.pineMeta=null;S.pineErr=null;saveStrat();buildLegends();renderBt();pineReport();schedule();toast('Đã gỡ chiến lược')}
 
 /* ================= dialogs ================= */
 function openDlg(d){if(d.showModal){if(!d.open)d.showModal()}else d.setAttribute('open','')}
@@ -1204,10 +1236,10 @@ function editInd(u){const it=S.inds.find(x=>x.u===u);if(!it)return;const d=IND[i
  openForm(d.short+' · Cài đặt',fields,v=>{for(const p of d.params)it.p[p.k]=v[p.k];for(const o of outs)it.c[o.k]=v['c_'+o.k];saveInds();S.dirty=true;S.forceCalc=true;buildLegends();schedule();return null})}
 function editStrat(){if(!S.strat)return;
  if(isPine()){const ins=(S.pineMeta&&S.pineMeta.inputs)||[],cur=S.strat.p.inputs||{},fields=[];const F=Number.isFinite;
-  for(const x of ins){const k='in_'+x.key,v=cur[x.key]!==undefined?cur[x.key]:x.def;if(x.type==='int'||x.type==='float')fields.push({k,l:x.key,t:'num',min:F(x.min)?x.min:-1e12,max:F(x.max)?x.max:1e12,step:F(x.step)?x.step:'any',int:x.type==='int',v,d:x.def});else if(x.type==='bool')fields.push({k,l:x.key,t:'check',v,d:x.def});else if(x.type==='source')fields.push({k,l:x.key,t:'select',opts:['open','high','low','close','hl2','hlc3','ohlc4','hlcc4','volume'].map(s=>[s,s]),v,d:x.def});else if(x.options)fields.push({k,l:x.key,t:'select',opts:x.options.map(o=>[String(o),String(o)]),v:String(v),d:String(x.def)});else fields.push({k,l:x.key,t:'str',v,d:x.def})}
+  for(const x of ins){if(x.type==='color')continue;const k='in_'+x.key,v=cur[x.key]!==undefined?cur[x.key]:x.def;if(x.type==='int'||x.type==='float')fields.push({k,l:x.key,t:'num',min:F(x.min)?x.min:-1e12,max:F(x.max)?x.max:1e12,step:F(x.step)?x.step:'any',int:x.type==='int',v,d:x.def});else if(x.type==='bool')fields.push({k,l:x.key,t:'check',v,d:x.def});else if(x.type==='source')fields.push({k,l:x.key,t:'select',opts:['open','high','low','close','hl2','hlc3','ohlc4','hlcc4','volume'].map(s=>[s,s]),v,d:x.def});else if(x.options)fields.push({k,l:x.key,t:'select',opts:x.options.map(o=>[String(o),String(o)]),v:String(v),d:String(x.def)});else fields.push({k,l:x.key,t:'str',v,d:x.def})}
   if(!ins.length)fields.push({t:'note',l:S.pineErr?'Script đang lỗi – hãy sửa trong Pine Editor.':'Script không có input. Thêm input bằng input.int(), input.float()… trong Pine Editor.'});
   fields.push({t:'h',l:'Thuộc tính'},{k:'cap',l:'Vốn ban đầu (khi script không đặt initial_capital)',t:'num',min:100,max:1e9,step:100,v:S.risk.cap,d:10000},{k:'spread',l:'Spread (giá)',t:'num',min:0,max:1e6,step:'any',v:S.risk.spread,d:0.3});
-  openForm('📝 '+STR.pine.name+' · Input',fields,v=>{const o={};for(const x of ins)o[x.key]=v['in_'+x.key];S.strat.p.inputs=o;S.risk.cap=v.cap;S.risk.spread=v.spread;saveStrat();runBtSoon(0);return null});return}
+  openForm('📝 '+STR.pine.name+' · Input',fields,v=>{const o={};for(const x of ins)if(x.type!=='color')o[x.key]=v['in_'+x.key];S.strat.p.inputs=o;S.risk.cap=v.cap;S.risk.spread=v.spread;saveStrat();runBtSoon(0);return null});return}
  const st=STR[S.strat.id];const fields=st.params.map(p=>({...p,v:S.strat.p[p.k]}));fields.push({t:'h',l:'Vốn & thoát lệnh'});for(const f of RISK_FIELDS)fields.push({...f,v:S.risk[f.k]});fields.push({t:'note',l:'Kiểu "Bội số ATR": SL/TP = hệ số × ATR (ví dụ SL 1.5, TP 2.5). Kiểu "Khoảng giá": SL/TP tính bằng giá (ví dụ vàng: 8 = 8 USD).'});
  openForm('♟ '+st.name,fields,v=>{const np={};for(const p of st.params)np[p.k]=v[p.k];S.strat.p=np;for(const f of RISK_FIELDS)S.risk[f.k]=v[f.k];saveStrat();buildLegends();runBtSoon(0);return null})}
 function openPick(mode){S.pickMode=mode;$('pickTitle').textContent=mode==='ind'?'ƒx Chỉ báo':'♟ Chiến lược';$('pickSearch').value='';renderPick();openDlg($('dlgPick'));setTimeout(()=>$('pickSearch').focus(),50)}
@@ -1261,7 +1293,7 @@ function conErr(e){S.edErr=e.line||0;pnSched();const b=document.createElement('b
 function gotoLine(n){if(!n)return;const L=ta.value.split('\n');let p=0;for(let k=0;k<n-1&&k<L.length;k++)p+=L[k].length+1;ta.focus();ta.setSelectionRange(p,p+(L[n-1]||'').length);const lh=parseFloat(getComputedStyle(ta).lineHeight)||20;ta.scrollTop=Math.max(0,(n-4)*lh);pnGutter()}
 function pineReport(){if(!$('main').classList.contains('pine-open'))return;if(!isPine()){conMsg([span('Chưa có script trên biểu đồ. Bấm ▶ Thêm vào biểu đồ (Ctrl+Enter).','note')]);return}if(S.pineErr){conErr(S.pineErr);return}const M=S.pineMeta;if(!M)return;const t=S.trades,net=S.bt?S.bt.end-S.bt.cap:0,out=[span('✅ "'+M.title+'" đang chạy trên '+S.bars.length.toLocaleString('vi-VN')+' nến. ','pos')];
  if(M.kind==='strategy')out.push(span(t.length+' giao dịch · Lãi/lỗ '+(net>=0?'+':'')+fn(net)+' USD ('+(S.bt?fn(net/S.bt.cap*100):'0')+'%) · Thắng '+(t.length?fn(t.filter(x=>x.pnl>0).length/t.length*100,1)+'%':'—')+' · Max DD '+(S.bt?fn(S.bt.mdd):'—')+'%. Đóng editor (✕) để xem chi tiết.'));else out.push(span('Indicator – chỉ vẽ lên biểu đồ.'));
- if(M.inputs&&M.inputs.length)out.push(span(' Chỉnh '+M.inputs.length+' input bằng nút ⚙ trên biểu đồ.','note'));conMsg(out)}
+ if(M.inputs&&M.inputs.length)out.push(span(' Chỉnh '+M.inputs.filter(x=>x.type!=='color').length+' input bằng nút ⚙ trên biểu đồ.','note'));conMsg(out)}
 function applyPine(code,name){try{PINE.parse(code)}catch(e){if($('main').classList.contains('pine-open'))conErr(e);else{openPine();setEditor(code,name);conErr(e)}return false}
  S.pAlertBase=null;const keep=isPine()&&S.strat.p.name===name&&name;S.strat={id:'pine',p:{code,name:name||'',inputs:keep?(S.strat.p.inputs||{}):{}}};S.bt=null;saveStrat();runBT();showTab('bt');
  if(!S.pineErr){toast('Đã thêm "'+STR.pine.name+'" vào biểu đồ');if(!name&&S.pineMeta){S.strat.p.name=S.pineMeta.title;saveStrat()}}return!S.pineErr}
