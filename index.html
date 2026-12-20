@@ -443,7 +443,7 @@ dialog input[type=range]{accent-color:var(--okbg)}
 .rphint[hidden]{display:none}
 /* optimizer */
 #dlgOpt{width:min(980px,calc(100vw - 24px))}
-.opt-grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;padding:0 22px 8px;min-height:0;overflow:hidden;flex:1}
+.opt-grid{display:grid;grid-template-columns:minmax(340px,470px) 1fr;gap:16px;padding:0 22px 8px;min-height:0;overflow:hidden;flex:1}
 .opt-l{overflow:auto;max-height:min(520px,calc(100dvh - 240px));padding-right:6px}
 .opt-r{display:flex;flex-direction:column;min-height:0;min-width:0}
 .opt-t{overflow:auto;max-height:min(440px,calc(100dvh - 300px));border:1px solid var(--line);border-radius:10px}
@@ -453,6 +453,8 @@ dialog input[type=range]{accent-color:var(--okbg)}
 .opt-p input[type=number]{height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);padding:0 6px;width:100%}
 .prog{height:8px;border-radius:5px;background:var(--panel2);overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
 .opt-l label.fl{margin:6px 0}
+.opt-set{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:10px}.opt-set label.fl{margin:2px 0;font-size:11.5px}.opt-set select,.opt-set input{height:38px}
+.opt-l .chk{font-size:12.5px}
 .gen-t{overflow:auto;max-height:min(60vh,520px)}
 @media (max-width:900px){
  .main,.main.pine-open,.main.side-off{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 78vh auto auto}
@@ -798,7 +800,7 @@ function parse(src){
 
 /* ---------- interpreter ---------- */
 function run(ast,bars,opt){
- opt=opt||{};const n=bars.length,inputsOv=opt.inputs||{},mintick=opt.mintick||0.01,hs=(opt.spread||0)/2;
+ opt=opt||{};const n=bars.length,inputsOv=opt.inputs||{},mintick=opt.mintick||0.01,hs=(opt.spread||0)/2,FAST=!!opt.fast,PF=opt.pruneFrac>0?opt.pruneFrac:0;let stopAt=n-1;
  const vals=Object.create(null),isVar=Object.create(null),inited=new Set(),st=Object.create(null);
  const meta={title:'Script',kind:null,overlay:true,inputs:[],seen:new Set()};const plots=new Map();
  let i=0,inpN=0,plotN=0;
@@ -980,18 +982,18 @@ function run(ast,bars,opt){
  const strip=(v,pfx,d)=>typeof v==='string'?v.replace(pfx,''):d;
  H['color.new']=(node,A)=>colA(A[0],num(A[1]));
  H['color.rgb']=(node,A)=>{const t=num(A[3]);return'rgba('+A.slice(0,3).map(x=>Math.round(num(x))).join(',')+','+(fin(t)?(100-t)/100:1)+')'};
- H['plot']=(node,A,Nd)=>{let p=plots.get(node.id);if(!p){plotN++;p={title:String(ga(A,Nd,1,'title','Plot '+plotN)),color:null,vals:new Array(n).fill(NaN),cols:null,style:strip(Nd.style,'plot.style_','line'),lw:fin(num(Nd.linewidth))?Math.max(1,Math.min(6,num(Nd.linewidth))):1.5};plots.set(node.id,p)}
+ H['plot']=(node,A,Nd)=>{if(FAST)return NaN;let p=plots.get(node.id);if(!p){plotN++;p={title:String(ga(A,Nd,1,'title','Plot '+plotN)),color:null,vals:new Array(n).fill(NaN),cols:null,style:strip(Nd.style,'plot.style_','line'),lw:fin(num(Nd.linewidth))?Math.max(1,Math.min(6,num(Nd.linewidth))):1.5};plots.set(node.id,p)}
   const c=ga(A,Nd,2,'color',undefined);if(typeof c==='string'){if(!p.color)p.color=c;if(c!==p.color&&!p.cols){p.cols=new Array(n);for(let k=0;k<i;k++)p.cols[k]=p.color}if(p.cols)p.cols[i]=c}else if(p.cols)p.cols[i]=p.color;
   p.vals[i]=(typeof c==='number'&&!fin(c))?NaN:num(A[0]);return NaN};
- function shapeH(kind){return(node,A,Nd)=>{let s=shapes.get(node.id);
+ function shapeH(kind){return(node,A,Nd)=>{if(FAST)return NaN;let s=shapes.get(node.id);
   if(!s){const t=kind==='char'?'char':kind==='arrow'?'arrow':strip(ga(A,Nd,2,'style','shape.xcross'),'shape.','xcross');s={kind,title:String(ga(A,Nd,1,'title',kind)),style:t,ch:kind==='char'?String(ga(A,Nd,2,'char','★')).slice(0,2):'',loc:kind==='arrow'?'arrow':strip(ga(A,Nd,3,'location','location.abovebar'),'location.','abovebar'),text:Nd.text!==undefined?String(Nd.text):(kind!=='arrow'&&A[6]!==undefined?String(A[6]):''),size:strip(Nd.size,'size.','small'),v:new Array(n).fill(NaN),c:new Array(n).fill(null)};shapes.set(node.id,s)}
   const x=A[0];if(kind==='arrow'){const v=num(x);s.v[i]=fin(v)&&v!==0?v:NaN;const cu=ga(A,Nd,2,'colorup',undefined),cd=ga(A,Nd,3,'colordown',undefined);s.c[i]=v>0?(typeof cu==='string'?cu:'#089981'):(typeof cd==='string'?cd:'#F23645');return NaN}
   s.v[i]=s.loc==='absolute'?(fin(num(x))?num(x):NaN):(truthy(x)?1:NaN);const col=ga(A,Nd,4,'color',undefined);s.c[i]=typeof col==='string'?col:null;return NaN}}
  H['plotshape']=shapeH('shape');H['plotchar']=shapeH('char');H['plotarrow']=shapeH('arrow');
- H['bgcolor']=(node,A,Nd)=>{const c=ga(A,Nd,0,'color',undefined);if(typeof c==='string'){if(!bgArr)bgArr=new Array(n).fill(null);bgArr[i]=c}return NaN};
+ H['bgcolor']=(node,A,Nd)=>{if(FAST)return NaN;const c=ga(A,Nd,0,'color',undefined);if(typeof c==='string'){if(!bgArr)bgArr=new Array(n).fill(null);bgArr[i]=c}return NaN};
  H['hline']=(node,A,Nd)=>{if(!hlines.has(node.id)){const p=num(ga(A,Nd,0,'price'));if(fin(p))hlines.set(node.id,{price:p,title:String(ga(A,Nd,1,'title','')),color:typeof ga(A,Nd,2,'color',undefined)==='string'?ga(A,Nd,2,'color'):'#787B86'})}return NaN};
- H['alertcondition']=(node,A,Nd)=>{let a=aconds.get(node.id);if(!a){a={title:String(ga(A,Nd,1,'title','Cảnh báo')),msg:String(ga(A,Nd,2,'message','')),v:new Array(n).fill(false)};aconds.set(node.id,a)}a.v[i]=truthy(ga(A,Nd,0,'condition'));return NaN};
- H['alert']=(node,A,Nd)=>{if(!acalls)acalls=new Array(n).fill(null);acalls[i]=String(ga(A,Nd,0,'message','Alert'));return NaN};
+ H['alertcondition']=(node,A,Nd)=>{if(FAST)return NaN;let a=aconds.get(node.id);if(!a){a={title:String(ga(A,Nd,1,'title','Cảnh báo')),msg:String(ga(A,Nd,2,'message','')),v:new Array(n).fill(false)};aconds.set(node.id,a)}a.v[i]=truthy(ga(A,Nd,0,'condition'));return NaN};
+ H['alert']=(node,A,Nd)=>{if(FAST)return NaN;if(!acalls)acalls=new Array(n).fill(null);acalls[i]=String(ga(A,Nd,0,'message','Alert'));return NaN};
  function entryH(node,A,Nd){if(Nd.when!==undefined&&!truthy(Nd.when))return NaN;if(bars[i].t<RF||bars[i].t>RT)return NaN;const d=ga(A,Nd,1,'direction');if(d!=='long'&&d!=='short')throw perr(node.line,'strategy.entry cần hướng strategy.long hoặc strategy.short');const q=num(ga(A,Nd,2,'qty')),lim=num(ga(A,Nd,3,'limit')),stp=num(ga(A,Nd,4,'stop'));
   const o={id:String(ga(A,Nd,0,'id')),dir:d==='long'?1:-1,qty:fin(q)&&q>0?q:null,limit:lim,stop:stp,bar:i};if(fin(lim)||fin(stp))BR.orders[o.id]=o;else{BR.pend=o;delete BR.orders[o.id]}return NaN}
  H['strategy.entry']=entryH;H['strategy.order']=entryH;
@@ -1018,10 +1020,10 @@ function run(ast,bars,opt){
  H['str.tostring']=(node,A,Nd)=>fmtNum(A[0],ga(A,Nd,1,'format',undefined));
  H['str.format']=(node,A)=>String(A[0]).replace(/\{(\d+)(?:,[^}]*)?\}/g,(x,k)=>{const v=A[+k+1];return v===undefined?x:fmtNum(v)});
  H['str.length']=(node,A)=>String(A[0]).length;H['str.contains']=(node,A)=>String(A[0]).includes(String(A[1]));H['str.upper']=(node,A)=>String(A[0]).toUpperCase();H['str.lower']=(node,A)=>String(A[0]).toLowerCase();
- H['barcolor']=(node,A,Nd)=>{const c=ga(A,Nd,0,'color',undefined);if(typeof c==='string'){if(!barCol)barCol=new Array(n).fill(null);barCol[i]=c}return NaN};
+ H['barcolor']=(node,A,Nd)=>{if(FAST)return NaN;const c=ga(A,Nd,0,'color',undefined);if(typeof c==='string'){if(!barCol)barCol=new Array(n).fill(null);barCol[i]=c}return NaN};
  const msBar=n>1?(bars[n-1].t-bars[0].t)/(n-1):6e4;
  const xT=(x,useTime)=>{if(useTime)return x;const k=Math.round(x);if(k>=0&&k<n)return bars[k].t;return k<0?bars[0].t+k*msBar:bars[n-1].t+(k-n+1)*msBar};
- H['line.new']=(node,A,Nd)=>{const xl=String(ga(A,Nd,4,'xloc','xloc.bar_index')),bt=xl==='xloc.bar_time';const x1=num(ga(A,Nd,0,'x1')),y1=num(ga(A,Nd,1,'y1')),x2=num(ga(A,Nd,2,'x2')),y2=num(ga(A,Nd,3,'y2'));if(![x1,y1,x2,y2].every(fin))return NaN;
+ H['line.new']=(node,A,Nd)=>{if(FAST)return NaN;const xl=String(ga(A,Nd,4,'xloc','xloc.bar_index')),bt=xl==='xloc.bar_time';const x1=num(ga(A,Nd,0,'x1')),y1=num(ga(A,Nd,1,'y1')),x2=num(ga(A,Nd,2,'x2')),y2=num(ga(A,Nd,3,'y2'));if(![x1,y1,x2,y2].every(fin))return NaN;
   const col=ga(A,Nd,6,'color',undefined),stl=String(ga(A,Nd,7,'style','line.style_solid'));lines.push({t1:xT(x1,bt),p1:y1,t2:xT(x2,bt),p2:y2,ext:String(ga(A,Nd,5,'extend','extend.none')).replace('extend.',''),color:typeof col==='string'?col:'#2962FF',style:stl.replace('line.style_',''),w:fin(num(ga(A,Nd,8,'width')))?num(ga(A,Nd,8,'width')):1});if(lines.length>maxLines)lines.shift();return lines.length};
  function call(node){
   const f=node.f;
@@ -1074,12 +1076,12 @@ function run(ast,bars,opt){
     if(BR.mlD>0&&!BR.dayHalt)chk(BR.dayEq-BR.cap*BR.mlD/100,'Max Loss ngày',false)}
    function fills(){mlPre();fills0();mlPost()}
    const t0=Date.now();
- for(i=0;i<n;i++){for(const nm in isVar)vals[nm][i]=vals[nm][i-1];inpN=0;plotN=0;if(BR.init&&meta.kind==='strategy')fills();exec(ast.body);if(BR.init){const k=bars[i],p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}eqb[i]=BR.cash+(p?(k.c-p.entry)*p.dir*p.qty:0)}
+ for(i=0;i<n;i++){for(const nm in isVar)vals[nm][i]=vals[nm][i-1];inpN=0;plotN=0;if(BR.init&&meta.kind==='strategy')fills();exec(ast.body);if(BR.init){const k=bars[i],p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}eqb[i]=BR.cash+(p?(k.c-p.entry)*p.dir*p.qty:0);if(FAST&&(BR.halt||(PF>0&&eqb[i]<=BR.cap*(1-PF)))){if(!BR.halt)BR.pruned=true;stopAt=i;break}}
   if(i===0&&!BR.init)throw perr(1,'Script cần dòng strategy("Tên", overlay=true) hoặc indicator("Tên")');
   if((i&1023)===0&&Date.now()-t0>(self.PINE_MAX_MS||20000))throw perr(1,'Script chạy quá lâu (>'+Math.round((self.PINE_MAX_MS||20000)/1000)+' giây)')}
- let open=null;if(BR.pos&&n){i=n-1;const p=BR.pos;open={dir:p.dir,pnl:(bars[n-1].c-p.dir*hs-p.entry)*p.dir*p.qty};closePos(bars[n-1].c-p.dir*hs,'Đang mở')}
+ let open=null;if(BR.pos&&n){i=stopAt;const p=BR.pos;open={dir:p.dir,pnl:(bars[stopAt].c-p.dir*hs-p.entry)*p.dir*p.qty};closePos(bars[stopAt].c-p.dir*hs,'Đang mở')}
  delete meta.seen;
- return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal,eqb,ev:BR.ev,props:{cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:BR.mlT,mlD:BR.mlD},halt:BR.halt}}
+ return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal,eqb,ev:BR.ev,props:{cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:BR.mlT,mlD:BR.mlD},halt:BR.halt,pruned:BR.pruned===true}}
 return{parse,run}})();
 
 </script>
@@ -2964,77 +2966,169 @@ function gotoTrade(t){if(!t||!S.bars.length)return;const B=S.bars;if(t.tOut<B[0]
 function applyMaxLoss(t,d){if(!S.strat){toast('Hãy thêm chiến lược trước');return}if(isPine())S.strat.p.props={...(S.strat.p.props||{}),mlT:t,mlD:d};else{S.risk.mlT=t;S.risk.mlD=d}saveStrat();runBtSoon(0);toast('Đã đặt Max Loss: tổng '+t+'% · ngày '+d+'% vốn')}
 tg('btnFtMl',()=>applyMaxLoss(Number($('ftMax').value)||0,Number($('ftDaily').value)||0));
 tg('btnMlOff',()=>applyMaxLoss(0,0));
-/* ================= TỐI ƯU THÔNG SỐ ================= */
-const OPT={params:[],res:[],sort:{k:'net',dir:-1},running:false,workers:[],sel:null,useN:'100000',rank:'net'};
+/* ================= TỐI ƯU THÔNG SỐ (đa luồng, quét thông minh, lưu thông số gần nhất) ================= */
+const OPT_DEF={mode:'auto',budget:20000,threads:'auto',useN:'100000',rank:'net',prune:50,keep:20000,minTr:10,autosave:true};
+const OPT={params:[],res:[],sort:{k:'net',dir:-1},running:false,workers:[],sel:null,stat:{done:0,pruned:0,err:0,low:0},runKeys:[],...OPT_DEF};
+function optStore(){const o=LS.get('xt4_optcfg',null);return o&&typeof o==='object'?o:{}}
+(function(){const c=optStore().cfg||{};const num=(v,d,lo,hi)=>Number.isFinite(+v)&&+v>=lo&&+v<=hi?+v:d;
+ OPT.mode=['auto','grid','rand','smart'].includes(c.mode)?c.mode:OPT_DEF.mode;OPT.budget=num(c.budget,OPT_DEF.budget,1,1e9);OPT.threads=c.threads==='auto'||Number.isFinite(+c.threads)&&+c.threads>=1?(c.threads==='auto'?'auto':+c.threads):'auto';
+ OPT.useN=['20000','50000','100000','200000','500000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.autosave=c.autosave!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4)})();
+function optSave(){const st=optStore();st.cfg={...(st.cfg||{}),autosave:OPT.autosave};
+ if(OPT.autosave){Object.assign(st.cfg,{mode:OPT.mode,budget:OPT.budget,threads:OPT.threads,useN:OPT.useN,rank:OPT.rank,prune:OPT.prune,keep:OPT.keep,minTr:OPT.minTr,rate:OPT.rate||0,rateN:OPT.rateN||0,rateW:OPT.rateW||0});
+  const p={};for(const q of OPT.params)p[q.key]={on:q.on,from:q.from,to:q.to,step:q.step};st.by=st.by||{};if(OPT.stratKey!=null)st.by[OPT.stratKey]=p;st.last={...(st.last||{}),...p}}
+ LS.set('xt4_optcfg',st)}
+function optApplySaved(){if(!OPT.autosave)return;const st=optStore(),sv={...(st.last||{}),...((st.by&&st.by[OPT.stratKey])||{})};
+ for(const q of OPT.params){const s=sv[q.key];if(!s||typeof s!=='object')continue;if(Number.isFinite(+s.from))q.from=+s.from;if(Number.isFinite(+s.to))q.to=+s.to;if(Number.isFinite(+s.step)&&+s.step>0)q.step=+s.step;q.on=!!s.on}}
+const OPT_MODES={auto:'Tự động (chọn theo số tổ hợp)',grid:'Quét toàn bộ (grid, thử hết)',rand:'Ngẫu nhiên (lấy mẫu)',smart:'Thông minh (di truyền – nhanh nhất)'};
+/* ---- worker: mỗi luồng chạy các lô tổ hợp do luồng chính giao ---- */
 function optWorkerMain(){
- var bars=null,ast=null,base=null;
+ var bars=null,ast=null,base=null,keys=null;
  self.onmessage=function(ev){var d=ev.data;
-  if(d.type==='init'){var n=d.n;bars=new Array(n);for(var i=0;i<n;i++)bars[i]={t:d.t[i],o:d.o[i],h:d.h[i],l:d.l[i],c:d.c[i],v:d.v[i]};try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;self.postMessage({type:'ready'});return}
-  if(d.type==='run'){var P=d.plan,K=P.keys,V=P.vals,nk=K.length,out=[],last=Date.now();
-   for(var idx=d.start;idx<P.total;idx+=d.step){var r0=idx,v=new Array(nk),inp={},q;
-    for(q=nk-1;q>=0;q--){var L=V[q].length;v[q]=V[q][r0%L];r0=Math.floor(r0/L)}
-    for(q=0;q<nk;q++)inp[K[q]]=v[q];
-    var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,inp)}),m=null;
-    try{var r=PINE.run(ast,bars,opt),T=r.trades,w=0,gp=0,gl=0;for(var j=0;j<T.length;j++){var p=T[j].pnl;if(p>0){w++;gp+=p}else gl-=p}
-     m={net:r.end-r.cap,cap:r.cap,pf:gl>0?gp/gl:(gp>0?999:0),wr:T.length?w/T.length*100:0,n:T.length,mdd:r.mdd,halt:r.halt?r.halt.why:''}}catch(e){m={err:String(e.message||e)}}
-    out.push({id:idx,v:v,m:m});
-    if(out.length>=40||Date.now()-last>250){self.postMessage({type:'res',arr:out});out=[];last=Date.now()}}
-   if(out.length)self.postMessage({type:'res',arr:out});self.postMessage({type:'done'})}}}
-function optWorkerSrc(){return'self.PINE_MAX_MS=1200000;\n'+document.getElementById('pineSrc').textContent+'\n;('+optWorkerMain.toString()+')();'}
+  if(d.type==='init'){var n=d.n;bars=new Array(n);for(var i=0;i<n;i++)bars[i]={t:d.t[i],o:d.o[i],h:d.h[i],l:d.l[i],c:d.c[i],v:d.v[i]};try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;keys=d.keys;self.postMessage({type:'ready'});return}
+  if(d.type==='run'){var out=[],B=d.batch;
+   for(var j=0;j<B.length;j++){var c=B[j],inp={},q;for(q=0;q<keys.length;q++)inp[keys[q]]=c.v[q];
+    var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,inp)}),m=null,t0=Date.now();
+    try{var r=PINE.run(ast,bars,opt),T=r.trades,w=0,gp=0,gl=0;for(q=0;q<T.length;q++){var p=T[q].pnl;if(p>0){w++;gp+=p}else gl-=p}
+     m={net:r.end-r.cap,cap:r.cap,pf:gl>0?gp/gl:(gp>0?999:0),wr:T.length?w/T.length*100:0,n:T.length,mdd:r.mdd,halt:r.halt?r.halt.why:'',pr:!!r.pruned,ms:Date.now()-t0}}catch(e){m={err:String(e.message||e),ms:Date.now()-t0}}
+    out.push({id:c.id,v:c.v,m:m})}
+   self.postMessage({type:'res',arr:out})}}}
+function optWorkerSrc(){return'self.PINE_MAX_MS=3600000;\n'+document.getElementById('pineSrc').textContent+'\n;('+optWorkerMain.toString()+')();'}
+/* ---- thông số quét ---- */
 function optParamsInit(){const M=S.pineMeta,cur=(S.strat&&S.strat.p.inputs)||{};OPT.params=((M&&M.inputs)||[]).filter(x=>x.type==='int'||x.type==='float').map(x=>{const v=cur[x.key]!==undefined?Number(cur[x.key]):Number(x.def),int=x.type==='int',stp=Number.isFinite(x.step)&&x.step>0?x.step:(int?Math.max(1,Math.round(Math.abs(v)/10)):+(Math.abs(v)/10||.1).toPrecision(1));
-  return{key:x.key,on:false,int,from:int?Math.max(Number.isFinite(x.min)?x.min:-1e9,Math.round(v-stp*2)):+(v-stp*2).toFixed(6),to:int?Math.round(v+stp*2):+(v+stp*2).toFixed(6),step:stp,cur:v}})}
-function optCount(){let n=1;for(const p of OPT.params)if(p.on){const k=p.step>0&&p.to>=p.from?Math.floor((p.to-p.from)/p.step+1e-9)+1:0;n*=Math.max(0,k)}return OPT.params.some(p=>p.on)?n:0}
-function optPlan(){const keys=[],vals=[];for(const p of OPT.params.filter(p=>p.on)){const k=Math.floor((p.to-p.from)/p.step+1e-9)+1;if(!(k>=1)||k>2e6)return null;const a=new Array(k);for(let j=0;j<k;j++)a[j]=p.int?Math.round(p.from+j*p.step):+(p.from+j*p.step).toFixed(8);keys.push(p.key);vals.push(a)}let total=1;for(const a of vals)total*=a.length;return{keys,vals,total}}
-function openOpt(){if(!isPine()||!S.pineMeta){toast('Tối ưu chỉ hỗ trợ chiến lược Pine Script đang chạy trên biểu đồ');return}if(!OPT.params.length||OPT.stratKey!==stratKey()){OPT.stratKey=stratKey();optParamsInit();OPT.res=[]}if(!S.bars.length)return;renderOpt();openDlg($('dlgOpt'))}
+  return{key:x.key,on:false,int,from:int?Math.max(Number.isFinite(x.min)?x.min:-1e9,Math.round(v-stp*2)):+(v-stp*2).toFixed(6),to:int?Math.round(v+stp*2):+(v+stp*2).toFixed(6),step:stp,cur:v}});optApplySaved()}
+function optPlan(){const keys=[],vals=[];let total=1;for(const p of OPT.params.filter(p=>p.on)){const k=Math.floor((p.to-p.from)/p.step+1e-9)+1;if(!(k>=1)||k>5e6||!(p.step>0))return null;const a=new Array(k);for(let j=0;j<k;j++)a[j]=p.int?Math.round(p.from+j*p.step):+(p.from+j*p.step).toFixed(8);keys.push(p.key);vals.push(a);total*=k;if(total>9e15)return null}return keys.length?{keys,vals,total}:null}
+function optCount(){const p=optPlan();return p?p.total:0}
+const optHC=()=>Math.max(1,Math.min(64,navigator.hardwareConcurrency||4));
+function optThreads(N,limit){let w=OPT.threads==='auto'?Math.max(1,Math.min(32,optHC()-2)):Math.max(1,Math.min(64,+OPT.threads||1));const perW=N*150,cap=Math.max(1,Math.floor(8e9/perW));return Math.max(1,Math.min(w,cap,limit||w))}
+function optModeEff(total){return OPT.mode!=='auto'?OPT.mode:(total<=OPT.budget?'grid':'smart')}
+function optBudget(mode,total){return mode==='grid'?total:Math.min(OPT.budget,total)}
+function optNData(){const n=S.bars.length;return OPT.useN==='all'?n:Math.min(n,Number(OPT.useN))}
+function fmtDur(s){if(!Number.isFinite(s))return'—';if(s<90)return Math.round(s)+' giây';if(s<5400)return Math.round(s/60)+' phút';if(s<172800)return(s/3600).toFixed(1)+' giờ';return(s/86400).toFixed(1)+' ngày'}
+function optRate(N,W){if(!OPT.rate||!OPT.rateN||!OPT.rateW)return 0;return OPT.rate*(OPT.rateN/Math.max(1,N))*(W/OPT.rateW)}
+function openOpt(){if(!isPine()||!S.pineMeta){toast('Tối ưu chỉ hỗ trợ chiến lược Pine Script đang chạy trên biểu đồ');return}
+ if(!OPT.running&&(!OPT.params.length||OPT.stratKey!==stratKey())){OPT.stratKey=stratKey();optParamsInit();OPT.res=[];OPT.stat={done:0,pruned:0,err:0,low:0}}
+ else if(OPT.stratKey==null){OPT.stratKey=stratKey()}
+ if(!S.bars.length)return;renderOpt();openDlg($('dlgOpt'))}
+function optSel(label,opts,get,set,title){const f=el('label','fl');f.append(document.createTextNode(label));const s=el('select');if(title)s.title=title;for(const[v,t]of opts){const o=el('option');o.value=String(v);o.textContent=t;s.append(o)}s.value=String(get());s.addEventListener('change',()=>{set(s.value);optSave();optInfo()});f.append(s);return f}
+function optNum(label,get,set,min,max,title){const f=el('label','fl');f.append(document.createTextNode(label));const i=el('input');i.type='number';i.min=min;i.max=max;i.step='any';if(title)i.title=title;i.value=get();i.addEventListener('input',()=>{const v=Number(i.value);if(i.value!==''&&Number.isFinite(v)){set(Math.max(min,Math.min(max,v)));optSave();optInfo()}});f.append(i);return f}
 function renderOpt(){const L=$('optL'),R=$('optR');L.replaceChildren();R.replaceChildren();
- L.append(el('div','note','Chọn các input số cần quét, đặt Từ / Đến / Bước. Mỗi tổ hợp chạy 1 backtest đầy đủ (chạy nền, nhiều luồng). Dùng cho chiến lược Pine Script.'));
+ L.append(el('div','note','Tích chọn các input số cần quét rồi đặt Từ / Đến / Bước. Mỗi tổ hợp chạy 1 backtest đầy đủ trên nhiều luồng nền. Với nhiều tổ hợp, dùng chế độ "Thông minh" để tìm vùng tốt mà không phải thử hết.'));
  if(!OPT.params.length)L.append(el('p','note err','Script không có input số (int/float) để tối ưu.'));
  const hd=el('div','opt-p');for(const t of['','Input','Từ','Đến','Bước']){hd.append(el('b',null,t))}hd.style.color='var(--muted)';L.append(hd);
- for(const p of OPT.params){const r=el('div','opt-p'),c=el('input');c.type='checkbox';c.checked=p.on;c.addEventListener('change',()=>{p.on=c.checked;optInfo()});const mk=k=>{const i=el('input');i.type='number';i.step='any';i.value=p[k];i.addEventListener('input',()=>{const v=Number(i.value);if(Number.isFinite(v))p[k]=v;optInfo()});return i};r.append(c,el('span',null,p.key+' <span class="hint">('+p.cur+')</span>'),mk('from'),mk('to'),mk('step'));r.querySelector('span').innerHTML=p.key+' <span class="hint">('+p.cur+')</span>';L.append(r)}
- const n=S.bars.length,opts=[['20000','20.000 nến cuối'],['50000','50.000 nến cuối'],['100000','100.000 nến cuối'],['200000','200.000 nến cuối'],['500000','500.000 nến cuối'],['all','Tất cả ('+fK(n)+' nến)']];
- const f1=el('label','fl');f1.append(document.createTextNode('Dữ liệu dùng để tối ưu'));const s1=el('select');for(const[v,t]of opts){const o=el('option');o.value=v;o.textContent=t;s1.append(o)}s1.value=OPT.useN;s1.addEventListener('change',()=>OPT.useN=s1.value);f1.append(s1);L.append(f1);
- const f2=el('label','fl');f2.append(document.createTextNode('Xếp hạng theo'));const s2=el('select');for(const[v,t]of[['net','Lợi nhuận ròng'],['pf','Profit factor'],['wr','Tỷ lệ thắng'],['nd','Lợi nhuận / Max DD'],['mdd','Max drawdown (thấp nhất)']]){const o=el('option');o.value=v;o.textContent=t;s2.append(o)}s2.value=OPT.rank;s2.addEventListener('change',()=>{OPT.rank=s2.value;OPT.sort={k:OPT.rank==='mdd'?'mdd':OPT.rank,dir:OPT.rank==='mdd'?1:-1};optTable()});f2.append(s2);L.append(f2);
- L.append(el('div','note','',null));const inf=el('div','note');inf.id='optInfo';L.append(inf);
- const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);const row=el('div','row');row.append(ap,ex);L.append(row);
- R.append(el('div','prog','<i id="optBar"></i>'),el('div','note','',null));const msg=el('div','note');msg.id='optMsg2';R.append(msg);const t=el('div','opt-t');t.id='optT';R.append(t);optInfo();optTable();optGoUi()}
-function optInfo(){const e=$('optInfo');if(!e)return;const n=optCount(),w=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1));e.textContent=n?('Số tổ hợp: '+fK(n)+(n>100000?' (rất lớn – có thể mất rất lâu và tốn RAM)':'')+' · không giới hạn · '+w+' luồng chạy nền'):'Tích chọn ít nhất 1 input.'}
+ for(const p of OPT.params){const r=el('div','opt-p'),c=el('input');c.type='checkbox';c.checked=p.on;c.addEventListener('change',()=>{p.on=c.checked;optSave();optInfo()});const mk=k=>{const i=el('input');i.type='number';i.step='any';i.value=p[k];i.addEventListener('input',()=>{const v=Number(i.value);if(i.value!==''&&Number.isFinite(v)){p[k]=v;optSave();optInfo()}});return i};r.append(c,el('span',null,''),mk('from'),mk('to'),mk('step'));r.querySelector('span').innerHTML=p.key+' <span class="hint">('+p.cur+')</span>';L.append(r)}
+ const inf=el('div','note');inf.id='optInfo';inf.style.cssText='margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--panel2);color:var(--text)';L.append(inf);
+ const n=S.bars.length,hc=optHC();
+ const thr=[['auto','Tự động ('+Math.max(1,Math.min(32,hc-2))+' luồng)']];for(const k of[1,2,4,6,8,12,16,20,24,32,48,64])if(k<=hc)thr.push([k,k+' luồng']);if(!thr.some(x=>x[0]===hc)&&hc<=64)thr.push([hc,hc+' luồng (tối đa)']);
+ const grid=el('div','opt-set');
+ grid.append(optSel('Chế độ tìm kiếm',Object.entries(OPT_MODES),()=>OPT.mode,v=>OPT.mode=v,'Tự động: thử hết nếu ít tổ hợp, ngược lại dùng tìm kiếm thông minh'),
+  optNum('Số tổ hợp tối đa (ngẫu nhiên / thông minh)',()=>OPT.budget,v=>OPT.budget=Math.round(v),1,1e9,'Ngân sách số lần backtest khi không quét toàn bộ'),
+  optSel('Số luồng chạy nền',thr,()=>OPT.threads,v=>OPT.threads=v==='auto'?'auto':+v,'Máy mạnh: chọn nhiều luồng để nhanh hơn (tốn RAM tương ứng)'),
+  optSel('Dữ liệu dùng để tối ưu',[['20000','20.000 nến cuối'],['50000','50.000 nến cuối'],['100000','100.000 nến cuối'],['200000','200.000 nến cuối'],['500000','500.000 nến cuối'],['all','Tất cả ('+fK(n)+' nến)']],()=>OPT.useN,v=>OPT.useN=v,'Ít nến hơn = nhanh hơn tỉ lệ thuận'),
+  optSel('Xếp hạng theo',[['net','Lợi nhuận ròng'],['pf','Profit factor'],['wr','Tỷ lệ thắng'],['nd','Lợi nhuận / Max DD'],['mdd','Max drawdown (thấp nhất)']],()=>OPT.rank,v=>{OPT.rank=v;OPT.sort={k:v,dir:v==='mdd'?1:-1};optTable()}),
+  optNum('Loại sớm khi vốn giảm quá (% vốn, 0 = tắt)',()=>OPT.prune,v=>OPT.prune=v,0,99,'Dừng ngay tổ hợp bị lỗ nặng để tiết kiệm thời gian; tổ hợp bị loại không vào bảng kết quả'),
+  optNum('Số lệnh tối thiểu để được xếp hạng',()=>OPT.minTr,v=>OPT.minTr=Math.round(v),0,1e6,'Tránh chọn tổ hợp chỉ có vài lệnh may mắn'),
+  optSel('Giữ trong bộ nhớ',[[5000,'5.000 kết quả tốt nhất'],[20000,'20.000 kết quả tốt nhất'],[50000,'50.000 kết quả tốt nhất'],[100000,'100.000 kết quả tốt nhất']],()=>OPT.keep,v=>OPT.keep=+v,'Chỉ giữ nhóm tốt nhất để không tràn RAM khi chạy hàng triệu tổ hợp'));
+ L.append(grid);
+ const ck=el('label','chk');ck.style.margin='8px 0';const cb=el('input');cb.type='checkbox';cb.checked=OPT.autosave;cb.addEventListener('change',()=>{OPT.autosave=cb.checked;optSave();toast(cb.checked?'Sẽ tự động lưu thông số tối ưu gần nhất':'Đã tắt tự động lưu thông số tối ưu')});ck.append(cb,document.createTextNode(' Tự động lưu thông số lần tối ưu gần nhất (dùng lại cho lần sau)'));L.append(ck);
+  const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);
+ const rs=el('button','btn ghost sm','Đặt lại mặc định');rs.type='button';rs.title='Xóa thông số đã lưu của chiến lược này';rs.addEventListener('click',()=>{if(OPT.running){toast('Hãy dừng tối ưu trước');return}const st=optStore();if(st.by)delete st.by[OPT.stratKey];st.last={};LS.set('xt4_optcfg',st);const sv=OPT.autosave;OPT.autosave=false;optParamsInit();OPT.autosave=sv;renderOpt();toast('Đã đặt lại thông số quét về mặc định')});
+ const row=el('div','row');row.append(ap,ex,rs);L.append(row);
+ R.append(el('div','prog','<i id="optBar"></i>'));const msg=el('div','note');msg.id='optMsg2';R.append(msg);const t=el('div','opt-t');t.id='optT';R.append(t);optInfo();optTable();optGoUi();optProg()}
+function optInfo(){const e=$('optInfo');if(!e)return;const plan=optPlan();if(!plan){e.textContent=OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước chưa hợp lệ.':'Tích chọn ít nhất 1 input.';return}
+ const total=plan.total,mode=optModeEff(total),run=optBudget(mode,total),N=optNData(),W=optThreads(N,run),r=optRate(N,W);
+ let s='Lưới: '+fK(total)+' tổ hợp · Chế độ: '+OPT_MODES[mode].split(' (')[0]+' · Sẽ chạy: '+fK(run)+' · '+W+' luồng';
+ s+=r?(' · ước tính ~'+fmtDur(run/r)+' (theo lần chạy trước)'):' · chưa có số liệu tốc độ (sẽ hiện sau vài giây chạy)';
+ if(mode==='grid'&&total>100000)s+='. Quét toàn bộ số lượng này rất lâu – nên chọn "Thông minh".';e.textContent=s}
 function optGoUi(){const b=$('optGo');if(b){b.textContent=OPT.running?'■ Dừng':'▶ Chạy tối ưu';b.classList.toggle('blue',!OPT.running)}}
-function optStop(){for(const w of OPT.workers){try{w.terminate()}catch{}}OPT.workers=[];OPT.running=false;optGoUi()}
-function optRow(r){const m=r.m||{};return{id:r.id,inputs:r.inputs,net:m.net,netPct:m.net!=null?m.net/(m.cap||1)*100:null,pf:m.pf,wr:m.wr,n:m.n,mdd:m.mdd,nd:m.mdd>0&&m.cap?m.net/(m.mdd/100*m.cap):(m.net>0?1e9:0),halt:m.halt,err:m.err}}
-function optTable(){const t=$('optT');if(!t)return;t.replaceChildren();if(!OPT.res.length){t.append(el('p','note','Chưa có kết quả. Bấm "Chạy tối ưu".'));return}
- const rows=OPT.res.filter(x=>!x.err),k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=k in a.inputs?a.inputs[k]:a[k],vb=k in b.inputs?b.inputs[k]:b[k];return((va??-1e18)-(vb??-1e18))*d});
- const pk=OPT.params.filter(p=>p.on).map(p=>p.key),cols=[...pk.map(x=>[x,x]),['net','Net USD'],['netPct','Net %'],['pf','PF'],['wr','Win %'],['n','Lệnh'],['mdd','MaxDD %'],['nd','Net/DD']];
+function optStop(){for(const w of OPT.workers){try{w.w.terminate()}catch{}}OPT.workers=[];OPT.running=false;optGoUi()}
+function optRowScore(r){const k=OPT.rank;return k==='net'?r.net:k==='pf'?r.pf:k==='wr'?r.wr:k==='nd'?r.nd:-r.mdd}
+function optMkRow(x){const m=x.m;return{id:x.id,v:x.v,net:m.net,netPct:m.net/(m.cap||1)*100,pf:m.pf,wr:m.wr,n:m.n,mdd:m.mdd,nd:m.mdd>0&&m.cap?m.net/(m.mdd/100*m.cap):(m.net>0?1e9:0),halt:m.halt}}
+function optCellVal(r,k){const i=OPT.runKeys.indexOf(k);return i>=0?r.v[i]:r[k]}
+function optTrim(force){if(OPT.res.length>OPT.keep*2||(force&&OPT.res.length>OPT.keep)){OPT.res.sort((a,b)=>optRowScore(b)-optRowScore(a));OPT.res.length=Math.min(OPT.res.length,OPT.keep)}}
+function optTable(){const t=$('optT');if(!t)return;t.replaceChildren();if(!OPT.res.length){t.append(el('p','note',OPT.running?'Đang chạy… kết quả sẽ hiện ở đây.':'Chưa có kết quả. Bấm "Chạy tối ưu".'));return}
+ const rows=OPT.res.slice(),k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=optCellVal(a,k),vb=optCellVal(b,k);return((va??-1e18)-(vb??-1e18))*d});
+ const pk=OPT.runKeys,cols=[...pk.map(x=>[x,x]),['net','Net USD'],['netPct','Net %'],['pf','PF'],['wr','Win %'],['n','Lệnh'],['mdd','MaxDD %'],['nd','Net/DD']];
  const tb=el('table'),th=el('thead'),hr=el('tr');hr.append(el('th',null,'#'));for(const[kk,l]of cols){const h=el('th',null,l+(OPT.sort.k===kk?(d>0?' ▲':' ▼'):''));h.addEventListener('click',()=>{OPT.sort={k:kk,dir:OPT.sort.k===kk?-OPT.sort.dir:-1};optTable()});hr.append(h)}th.append(hr);tb.append(th);const bd=el('tbody');
- rows.slice(0,300).forEach((r,i)=>{const tr=el('tr','clk');if(OPT.sel===r.id)tr.style.background='var(--panel2)';tr.append(el('td',null,String(i+1)));for(const[kk]of cols){const v=kk in r.inputs?r.inputs[kk]:r[kk];const td=el('td',kk==='net'||kk==='netPct'?(v>=0?'pos':'neg'):null,v==null?'—':kk==='n'?fK(v):kk in r.inputs?String(v):kk==='pf'?(v>=999?'∞':fn(v,2)):kk==='nd'?(v>=1e8?'∞':fn(v,2)):fn(v,kk==='net'?0:2));tr.append(td)}tr.addEventListener('click',()=>{OPT.sel=r.id;optTable()});bd.append(tr)});tb.append(bd);t.append(tb)}
-function optApply(){const r=OPT.res.find(x=>x.id===OPT.sel);if(!r){toast('Chọn một dòng kết quả trước');return}S.strat.p.inputs={...(S.strat.p.inputs||{}),...r.inputs};saveStrat();closeDlg($('dlgOpt'));runBtSoon(0);toast('Đã áp dụng: '+Object.entries(r.inputs).map(([k,v])=>k+'='+v).join(', '))}
-async function optRun(){if(OPT.running){optStop();return}const ps=OPT.params.filter(p=>p.on);if(!ps.length){toast('Tích chọn ít nhất 1 input để tối ưu');return}
- const plan=optPlan();if(!plan||!plan.total){toast('Khoảng Từ/Đến/Bước không hợp lệ');return}const total=plan.total;
- if(total>20000&&!confirm('Sẽ chạy '+fK(total)+' tổ hợp. Việc này có thể mất rất lâu và tốn nhiều RAM. Tiếp tục?'))return;
- const B=S.bars,N=OPT.useN==='all'?B.length:Math.min(B.length,Number(OPT.useN)),sub=B.slice(B.length-N),P=S.strat.p;
- const opt={inputs:{...(P.inputs||{})},cap:S.risk.cap,forceCap:false,props:P.props||null,from:0,to:0,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short};
- const nW=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1,total));let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
- OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.cfgRun={n:N,from:sub[0].t,to:sub[N-1].t,combos:total,keys:ps.map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};optGoUi();optTable();
- let finished=0,tmr=0;const keys=plan.keys;
- const upd=()=>{const bar=$('optBar'),msg=$('optMsg2'),got=OPT.res.length;if(bar)bar.style.width=Math.min(100,got/total*100)+'%';if(msg){const el_=(Date.now()-OPT.t0)/1000,eta=got?el_/got*(total-got):0;msg.textContent=fK(got)+' / '+fK(total)+' tổ hợp · '+Math.round(el_)+' giây'+(OPT.running&&got?' · còn ~'+(eta>=120?Math.round(eta/60)+' phút':Math.round(eta)+' giây'):'')}};
- for(let w=0;w<nW;w++){const wk=new Worker(url);OPT.workers.push(wk);const mkA=k=>{const a=new Float64Array(N);for(let i=0;i<N;i++)a[i]=sub[i][k];return a},arr={t:mkA('t'),o:mkA('o'),h:mkA('h'),l:mkA('l'),c:mkA('c'),v:mkA('v')};
+ rows.slice(0,300).forEach((r,i)=>{const tr=el('tr','clk');if(OPT.sel===r.id)tr.style.background='var(--panel2)';tr.append(el('td',null,String(i+1)));for(const[kk]of cols){const v=optCellVal(r,kk);const td=el('td',kk==='net'||kk==='netPct'?(v>=0?'pos':'neg'):null,v==null?'—':kk==='n'?fK(v):pk.includes(kk)?String(v):kk==='pf'?(v>=999?'∞':fn(v,2)):kk==='nd'?(v>=1e8?'∞':fn(v,2)):fn(v,kk==='net'?0:2));tr.append(td)}tr.addEventListener('click',()=>{OPT.sel=r.id;optTable()});bd.append(tr)});tb.append(bd);t.append(tb)}
+function optTableSoon(){if(OPT.tbT)return;OPT.tbT=setTimeout(()=>{OPT.tbT=0;optTable()},Math.max(500,Math.min(3000,OPT.res.length/40)))}
+function optProg(){const bar=$('optBar'),msg=$('optMsg2'),S_=OPT.stat;if(!S_||!S_.total)return;const got=S_.done,el_=(Date.now()-OPT.t0)/1000,rate=got/Math.max(.001,el_);
+ if(bar)bar.style.width=Math.min(100,got/S_.total*100)+'%';
+ const eta=rate>0?(S_.total-got)/rate:NaN;
+ const txt=fK(got)+' / '+fK(S_.total)+' tổ hợp · '+fn(rate,rate<10?2:1)+'/giây · '+fmtDur(el_)+(OPT.running?' · còn ~'+fmtDur(eta):'')+' · '+S_.W+' luồng'+(S_.pruned?' · loại sớm '+fK(S_.pruned):'')+(S_.low?' · ít lệnh '+fK(S_.low):'')+(S_.err?' · lỗi '+fK(S_.err):'')+(S_.errMsg?' ('+S_.errMsg+')':'');
+ if(msg)msg.textContent=txt;if(OPT.running&&Date.now()-(OPT.stT||0)>1500){OPT.stT=Date.now();status('⚙ Tối ưu: '+fK(got)+'/'+fK(S_.total)+' · còn ~'+fmtDur(eta),'warn')}}
+function optApply(){const r=OPT.res.find(x=>x.id===OPT.sel);if(!r){toast('Chọn một dòng kết quả trước');return}const inp={};OPT.runKeys.forEach((k,i)=>inp[k]=r.v[i]);S.strat.p.inputs={...(S.strat.p.inputs||{}),...inp};saveStrat();closeDlg($('dlgOpt'));runBtSoon(0);toast('Đã áp dụng: '+Object.entries(inp).map(([k,v])=>k+'='+v).join(', '))}
+async function optRun(){if(OPT.running){optStop();toast('Đã dừng tối ưu');return}
+ const plan=optPlan();if(!plan){toast(OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước không hợp lệ':'Tích chọn ít nhất 1 input để tối ưu');return}
+ const total=plan.total,mode=optModeEff(total),budget=optBudget(mode,total);
+ if(mode==='grid'&&total>200000&&!confirm('Quét toàn bộ '+fK(total)+' tổ hợp sẽ rất lâu. Nên dùng chế độ "Thông minh". Vẫn quét toàn bộ?'))return;
+ const B=S.bars,N=optNData(),sub=B.slice(B.length-N),P=S.strat.p;
+ const opt={inputs:{...(P.inputs||{})},cap:S.risk.cap,forceCap:false,props:P.props||null,from:0,to:0,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short,fast:true,pruneFrac:OPT.prune>0?OPT.prune/100:0};
+ const nW=optThreads(N,budget);let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
+ const keys=plan.keys,V=plan.vals,nk=keys.length,dims=V.map(a=>a.length);
+ OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.runKeys=keys.slice();OPT.stat={done:0,pruned:0,err:0,low:0,total:budget,W:nW,errMsg:''};
+ OPT.cfgRun={n:N,from:sub[0].t,to:sub[N-1].t,combos:total,budget,mode,W:nW,keys:OPT.params.filter(p=>p.on).map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};
+ optSave();optGoUi();optTable();optProg();
+ /* ---- sinh ứng viên ---- */
+ const Q=[],seen=new Set();let issued=0,sent=0,got=0,exhausted=false,avgMs=0;
+ const decode=idx=>{const vi=new Array(nk);let r=idx;for(let q=nk-1;q>=0;q--){vi[q]=r%dims[q];r=Math.floor(r/dims[q])}return vi};
+ const encode=vi=>{let r=0;for(let q=0;q<nk;q++)r=r*dims[q]+vi[q];return r};
+ const cand=idx=>{const vi=decode(idx);return{id:idx,v:vi.map((x,q)=>V[q][x])}};
+ const gcd=(a,b)=>{while(b){const t=a%b;a=b;b=t}return a};
+ let stride=1;if(total>2&&total<9e7){stride=Math.max(1,Math.floor(total*0.6180339887))|1;while(gcd(stride,total)!==1)stride+=2}
+ let gi=0;const randIdx=()=>Math.floor(Math.random()*total);
+ const gridNext=()=>{if(gi>=total)return null;const idx=total<9e7?(gi*stride)%total:gi;gi++;return cand(idx)};
+ const randNext=()=>{if(seen.size>=total)return null;for(let k=0;k<200;k++){const idx=randIdx();if(!seen.has(idx)){seen.add(idx);return cand(idx)}}return null};
+ const useGrid=mode==='grid'||(mode==='rand'&&budget>=total*0.5);
+ /* thông minh: thuật toán di truyền trên lưới giá trị */
+ const elites=[];const ELM=300,genSize=Math.max(60,nW*6),pm=Math.max(0.2,1.5/nk);
+ const eliteAdd=(idx,s)=>{if(!(s>-Infinity))return;let lo=0,hi=elites.length;while(lo<hi){const m=(lo+hi)>>1;if(elites[m].s>=s)lo=m+1;else hi=m}if(lo>=ELM)return;elites.splice(lo,0,{idx,s,vi:decode(idx)});if(elites.length>ELM)elites.pop()};
+ const pick=()=>{let b=null;const lim=Math.min(elites.length,150);for(let k=0;k<3;k++){const c=elites[Math.floor(Math.random()*lim)];if(!b||c.s>b.s)b=c}return b.vi};
+ const randVi=()=>{const vi=new Array(nk);for(let q=0;q<nk;q++)vi[q]=Math.floor(Math.random()*dims[q]);return vi};
+ const buildGen=()=>{const rem=budget-issued;if(rem<=0)return false;const Pn=Math.min(rem,genSize),out=[];let tries=0;
+  while(out.length<Pn&&tries<Pn*80){tries++;let vi;
+   if(elites.length<6||Math.random()<0.12)vi=randVi();
+   else{const a=pick(),b=pick();vi=new Array(nk);for(let q=0;q<nk;q++){vi[q]=Math.random()<0.5?a[q]:b[q];if(Math.random()<pm){if(Math.random()<0.75){const rad=Math.max(1,Math.round(dims[q]*0.05));vi[q]=Math.max(0,Math.min(dims[q]-1,vi[q]+(Math.random()<0.5?-1:1)*Math.max(1,Math.round(Math.random()*rad))))}else vi[q]=Math.floor(Math.random()*dims[q])}}}
+   const idx=encode(vi);if(seen.has(idx))continue;seen.add(idx);out.push({id:idx,v:vi.map((x,q)=>V[q][x])})}
+  if(!out.length&&seen.size<total){for(let k=0;k<5000&&out.length<Pn;k++){const idx=randIdx();if(!seen.has(idx)){seen.add(idx);out.push(cand(idx))}}}
+  if(!out.length)return false;for(const c of out)Q.push(c);issued+=out.length;return true};
+ const qGoal=()=>Math.max(64,nW*128);
+ const fillQ=()=>{if(exhausted)return;
+  if(mode==='smart'){if(!Q.length&&got===sent){if(issued>=budget||!buildGen())exhausted=true}}
+  else{while(Q.length<qGoal()&&issued<budget){const c=useGrid?gridNext():randNext();if(!c){exhausted=true;break}Q.push(c);issued++}if(issued>=budget)exhausted=true}};
+ const finish=()=>{if(!OPT.running)return;const el_=(Date.now()-OPT.t0)/1000;OPT.rate=got/Math.max(.001,el_);OPT.rateN=N;OPT.rateW=nW;optTrim(true);optStop();optSave();optTable();optProg();
+  status('⚙ Tối ưu xong: '+fK(got)+' tổ hợp trong '+fmtDur(el_)+(OPT.res.length?'':' – không có kết quả hợp lệ'));toast('Tối ưu xong: '+fK(got)+' tổ hợp · '+fmtDur(el_)+(OPT.res.length?' · mở lại bảng Tối ưu để xem':''))};
+ const bsNow=()=>Math.max(1,Math.min(64,Math.round(400/Math.max(1,avgMs||2000)),Math.ceil(Q.length/nW)));
+ const pump=()=>{if(!OPT.running)return;fillQ();
+  for(const W of OPT.workers){if(!W.ready)continue;while(W.inflight<2&&Q.length){const batch=Q.splice(0,bsNow());sent+=batch.length;W.inflight++;W.w.postMessage({type:'run',batch})}}
+  if(!Q.length&&got===sent){fillQ();if(!Q.length&&exhausted&&got===sent)finish()}};
+ const onRes=arr=>{const S_=OPT.stat;for(const x of arr){got++;S_.done=got;const m=x.m;if(m.ms)avgMs=avgMs?avgMs*.9+m.ms*.1:m.ms;
+   if(m.err){S_.err++;if(!S_.errMsg)S_.errMsg=m.err.slice(0,80);continue}
+   if(m.pr){S_.pruned++;continue}
+   if(m.n<OPT.minTr){S_.low++;continue}
+   const row=optMkRow(x);OPT.res.push(row);if(mode==='smart')eliteAdd(x.id,optRowScore(row))}
+  optTrim(false);optProg();optTableSoon()};
+ const src6=(()=>{const mk=k=>{const a=new Float64Array(N);for(let i=0;i<N;i++)a[i]=sub[i][k];return a};return{t:mk('t'),o:mk('o'),h:mk('h'),l:mk('l'),c:mk('c'),v:mk('v')}})();
+ let readyN=0;
+ for(let w=0;w<nW;w++){const wk=new Worker(url),W={w:wk,inflight:0,ready:false};OPT.workers.push(W);
+  const arr=w===nW-1?src6:{t:src6.t.slice(),o:src6.o.slice(),h:src6.h.slice(),l:src6.l.slice(),c:src6.c.slice(),v:src6.v.slice()};
   wk.onmessage=ev=>{const d=ev.data;
-   if(d.type==='ready')wk.postMessage({type:'run',plan,start:w,step:nW});
-   else if(d.type==='res'){for(const x of d.arr){const inputs={};keys.forEach((k,i)=>inputs[k]=x.v[i]);OPT.res.push(optRow({id:x.id,inputs,m:x.m}))}upd();if(!tmr)tmr=setTimeout(()=>{tmr=0;optTable()},Math.max(400,Math.min(3000,OPT.res.length/300)))}
-   else if(d.type==='done'){if(++finished===nW){clearTimeout(tmr);tmr=0;optStop();optTable();upd();toast('Tối ưu xong: '+fK(OPT.res.length)+' tổ hợp')}}
+   if(d.type==='ready'){W.ready=true;readyN++;pump()}
+   else if(d.type==='res'){W.inflight--;onRes(d.arr);pump()}
    else if(d.type==='err'){optStop();toast('Lỗi Pine: '+d.msg)}};
-  wk.onerror=e=>{e.preventDefault&&e.preventDefault();optStop();toast('Lỗi worker: '+(e.message||''))};
-  wk.postMessage({type:'init',n:N,code:P.code,opt,...arr},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer])}
- setTimeout(()=>URL.revokeObjectURL(url),120000);upd()}
-function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất');return}const{sheet,C,tcs}=RP;let rows=OPT.res.filter(x=>!x.err);const k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=k in a.inputs?a.inputs[k]:a[k],vb=k in b.inputs?b.inputs[k]:b[k];return((va??-1e18)-(vb??-1e18))*d});const XCAP=200000,totRows=rows.length;if(rows.length>XCAP)rows=rows.slice(0,XCAP);
- const pk=OPT.params.filter(p=>p.on).map(p=>p.key),hdr=['Rank',...pk,'Net profit USD','Net %','Profit factor','Win rate %','Trades','Max drawdown %','Net / Max DD','Stopped by'],sh=sheet('Optimization',{widths:[8,...pk.map(()=>14),16,11,13,12,10,15,13,16],freeze:'A2',rowH:{1:34}});
- sh.rows[0]=hdr.map(x=>C(x,'th'));rows.forEach((r,i)=>{const b=i%2===0?0:1;sh.rows.push([C(i+1,tcs('int','center',b)),...pk.map(x=>C(r.inputs[x],tcs('gen','center',b))),C(+r.net.toFixed(2),tcs('n2neg','right',b)),C(+r.netPct.toFixed(2),tcs('n2neg','right',b)),C(r.pf>=999?999:+r.pf.toFixed(3),tcs('n3','right',b)),C(+r.wr.toFixed(2),tcs('n2','right',b)),C(r.n,tcs('int','right',b)),C(+r.mdd.toFixed(2),tcs('n2','right',b)),C(r.nd>=1e8?'∞':+r.nd.toFixed(2),tcs('n2neg','right',b)),C(r.halt||'',tcs('gen','center',b))])});
+  wk.onerror=e=>{e.preventDefault&&e.preventDefault();optStop();toast('Lỗi worker: '+(e.message||'không rõ'))};
+  wk.postMessage({type:'init',n:N,code:P.code,opt,keys,...arr},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer])}
+ setTimeout(()=>URL.revokeObjectURL(url),600000)}
+function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất');return}const{sheet,C,tcs}=RP;optTrim(true);let rows=OPT.res.slice();const k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=optCellVal(a,k),vb=optCellVal(b,k);return((va??-1e18)-(vb??-1e18))*d});const XCAP=200000,totRows=rows.length;if(rows.length>XCAP)rows=rows.slice(0,XCAP);
+ const pk=OPT.runKeys,hdr=['Rank',...pk,'Net profit USD','Net %','Profit factor','Win rate %','Trades','Max drawdown %','Net / Max DD','Stopped by'],sh=sheet('Optimization',{widths:[8,...pk.map(()=>14),16,11,13,12,10,15,13,16],freeze:'A2',rowH:{1:34}});
+ sh.rows[0]=hdr.map(x=>C(x,'th'));rows.forEach((r,i)=>{const b=i%2===0?0:1;sh.rows.push([C(i+1,tcs('int','center',b)),...r.v.map(x=>C(x,tcs('gen','center',b))),C(+r.net.toFixed(2),tcs('n2neg','right',b)),C(+r.netPct.toFixed(2),tcs('n2neg','right',b)),C(r.pf>=999?999:+r.pf.toFixed(3),tcs('n3','right',b)),C(+r.wr.toFixed(2),tcs('n2','right',b)),C(r.n,tcs('int','right',b)),C(+r.mdd.toFixed(2),tcs('n2','right',b)),C(r.nd>=1e8?'∞':+r.nd.toFixed(2),tcs('n2neg','right',b)),C(r.halt||'',tcs('gen','center',b))])});
  sh.filter='A1:'+RP.colL(hdr.length-1)+(rows.length+1);sh.tab='FF2962FF';
- const st=sheet('Settings',{widths:[30,60]});const cr=OPT.cfgRun||{},R=st.rows;R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
- add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Combinations',cr.combos);add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);
+ const st=sheet('Settings',{widths:[34,64]});const cr=OPT.cfgRun||{},R=st.rows,S_=OPT.stat||{};R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
+ add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('Ranking',OPT.rank);add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);
  const bi=S.strat.p.inputs||{};for(const x of S.pineMeta.inputs)if(!(pk.includes(x.key)))add('Fixed '+x.key,bi[x.key]!==undefined?bi[x.key]:x.def);
  const d0=new Date();dlBlob(RP.toXlsx([sh,st]),'Optimization_'+(stratTitle()||'strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_')+'_'+d0.getFullYear()+pad2(d0.getMonth()+1)+pad2(d0.getDate())+'.xlsx');toast(totRows>rows.length?'Đã xuất '+fK(rows.length)+' dòng tốt nhất / '+fK(totRows)+' kết quả (giới hạn file Excel)':'Đã xuất '+fK(rows.length)+' kết quả ra Excel')}
-$('optGo').addEventListener('click',optRun);$('optX').addEventListener('click',optXlsx);$('dlgOpt').addEventListener('close',optStop);
+$('optGo').addEventListener('click',optRun);$('optX').addEventListener('click',optXlsx);
 tg('stpOpt',openOpt);tg('btnOpt',openOpt);
+
 /* ================= ALERTS PANEL (kiểu TradingView) ================= */
 const ICN={plus:SVGI('<path d="M12 5v14M5 12h14"/>'),search:SVGI('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'),sort:SVGI('<path d="M7 5v14M7 19l-3-3M7 19l3-3M14 7h6M14 12h4M14 17h2"/>'),dots:SVGI('<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'),broom:SVGI('<path d="M14 4l6 6M12 8l4 4-6 6-6-1-1-6z"/><path d="M5 19l4-4"/>'),play:SVGI('<path d="M8 5l11 7-11 7z"/>'),pause:SVGI('<path d="M8 5v14M16 5v14"/>'),edit:SVGI('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),del:SVGI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
 const symInit=s=>(s||'X').replace(/[^A-Za-z]/g,'').slice(0,1).toUpperCase();
