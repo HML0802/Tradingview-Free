@@ -800,34 +800,40 @@ function parse(src){
 
 /* ---------- interpreter ---------- */
 function run(ast,bars,opt){
- opt=opt||{};const n=bars.length,inputsOv=opt.inputs||{},mintick=opt.mintick||0.01,hs=(opt.spread||0)/2,FAST=!!opt.fast,PF=opt.pruneFrac>0?opt.pruneFrac:0;let stopAt=n-1;
- const vals=Object.create(null),isVar=Object.create(null),inited=new Set(),st=Object.create(null);
+ opt=opt||{};const COL=opt.cols||null,n=COL?COL.t.length:bars.length,inputsOv=opt.inputs||{},mintick=opt.mintick||0.01,hs=(opt.spread||0)/2,FAST=!!opt.fast,PF=opt.pruneFrac>0?opt.pruneFrac:0;let stopAt=n-1;
+   const colOf=k=>COL?COL[k]:Float64Array.from(bars,x=>x[k]),cT=colOf('t'),cO=colOf('o'),cH=colOf('h'),cL=colOf('l'),cC=colOf('c'),cV=colOf('v');
+   const KV={t:0,o:0,h:0,l:0,c:0,v:0},KC={t:0,o:0,h:0,l:0,c:0,v:0};
+   const bv=j=>{KV.t=cT[j];KV.o=cO[j];KV.h=cH[j];KV.l=cL[j];KV.c=cC[j];KV.v=cV[j];return KV};
+   const kc=()=>{KC.t=cT[i];KC.o=cO[i];KC.h=cH[i];KC.l=cL[i];KC.c=cC[i];KC.v=cV[i];return KC};
+ const vals=Object.create(null),isVar=Object.create(null),inited=new Set(),st=Object.create(null),vm=Object.create(null),RV=[],RVM=[],AG={n:0,w:0,gp:0,gl:0},FULLM=0x7fffffff;
+   const LB=ast._lb||(ast._lb=(function(){const L=Object.create(null);(function scan(o){if(!o||typeof o!=='object')return;if(Array.isArray(o)){for(const x of o)scan(x);return}if(o.k==='idx'&&o.e&&o.e.k==='id'){const lit=o.i&&o.i.k==='num'?Math.max(0,Math.round(o.i.v)):Infinity;if(!(L[o.e.name]>=lit))L[o.e.name]=lit}for(const key in o){const v=o[key];if(v&&typeof v==='object')scan(v)}})(ast);return L})());
+   function mkVal(nm){let M=FULLM,len=n;if(FAST){const o=nm.charCodeAt(0)===167?nm.replace(/^§\d+_/,''):nm,L=LB[o]===undefined?1:Math.max(1,LB[o]);if(L!==Infinity&&L+2<n/4){let w=4;while(w<L+2)w<<=1;M=w-1;len=w;RV.push(nm);RVM.push(M)}}vm[nm]=M;return vals[nm]=new Array(len)}
  const meta={title:'Script',kind:null,overlay:true,inputs:[],seen:new Set()};const plots=new Map();
  let i=0,inpN=0,plotN=0;
  const lines=[];let maxLines=50,barCol=null;const TZC=Object.create(null);
  const shapes=new Map(),hlines=new Map(),aconds=new Map();let bgArr=null,acalls=null,FN=0;const fstack=[];
  const BR={pyr:1,orders:{},cap:opt.cap||10000,cash:0,pos:null,pend:null,pClose:false,exits:{},trades:[],eq:[],peak:0,mdd:0,qType:'fixed',qVal:1,init:false,ev:[],cType:'percent',cVal:0,slip:0,mlT:0,mlD:0,halt:null,dayKey:null,dayEq:0,dayHalt:false};
- const RF=opt.from||-Infinity,RT=opt.to||Infinity,PR=opt.props||null,eqb=new Float64Array(n);
+ const RF=opt.from||-Infinity,RT=opt.to||Infinity,PR=opt.props||null,eqb=FAST?null:new Float64Array(n);
  function commOf(px,q){return BR.cType==='cash_per_contract'?q*BR.cVal:BR.cType==='cash_per_order'?BR.cVal:Math.abs(px*q)*BR.cVal/100}
  const fin=Number.isFinite,truthy=v=>v===true||(typeof v==='number'&&fin(v)&&v!==0);
  const num=v=>typeof v==='number'?v:v===true?1:v===false?0:NaN;
- function bAt(name,j){if(j<0||j>=n)return NaN;const b=bars[j];switch(name){case'open':return b.o;case'high':return b.h;case'low':return b.l;case'close':return b.c;case'volume':return b.v;case'hl2':return(b.h+b.l)/2;case'hlc3':return(b.h+b.l+b.c)/3;case'ohlc4':return(b.o+b.h+b.l+b.c)/4;case'hlcc4':return(b.h+b.l+2*b.c)/4;case'time':return b.t;case'bar_index':return j}return NaN}
- const trAt=j=>{const b=bars[j];if(j===0)return b.h-b.l;const pc=bars[j-1].c;return Math.max(b.h-b.l,Math.abs(b.h-pc),Math.abs(b.l-pc))};
+ function bAt(name,j){if(j<0||j>=n)return NaN;const b=bv(j);switch(name){case'open':return b.o;case'high':return b.h;case'low':return b.l;case'close':return b.c;case'volume':return b.v;case'hl2':return(b.h+b.l)/2;case'hlc3':return(b.h+b.l+b.c)/3;case'ohlc4':return(b.o+b.h+b.l+b.c)/4;case'hlcc4':return(b.h+b.l+2*b.c)/4;case'time':return b.t;case'bar_index':return j}return NaN}
+ const trAt=j=>{const b=bv(j);if(j===0)return b.h-b.l;const pc=cC[j-1];return Math.max(b.h-b.l,Math.abs(b.h-pc),Math.abs(b.l-pc))};
  const S_=node=>st[node.id]||(st[node.id]={});
  const sub=(s,k)=>s[k]||(s[k]={});
- function feed(s,v){if(!s.b)s.b=[];if(s.li===i)s.b[s.b.length-1]=v;else{s.b.push(v);s.li=i}return s.b}
+ function feed(s,v){const b=s.b||(s.b=[]);if(s.li===i)b[b.length-1]=v;else{b.push(v);s.li=i;if(FAST&&b.kp&&b.length>b.kp*2+256)b.splice(0,b.length-b.kp-128)}return b}
  function recur(s,init){if(s.ri!==i){s.ri=i;s.base=s.cur||init}return s.base}
  function prevOf(s,x){if(s.pi!==i){s.pi=i;s.pp=s.pc}s.pc=x;return s.pp===undefined?NaN:s.pp}
  function emaS(s,x,len,alpha){if(s.ri!==i){s.ri=i;if(s.v===undefined){s.v=NaN;s.c=0;s.s=0}s.bv=s.v;s.bc=s.c;s.bs=s.s}if(!fin(x)){s.v=s.bv;s.c=s.bc;s.s=s.bs}else if(s.bc<len){s.c=s.bc+1;s.s=s.bs+x;s.v=s.c===len?s.s/len:NaN}else{s.c=s.bc;s.s=0;s.v=alpha*x+(1-alpha)*s.bv}return s.v}
- function win(b,len){if(len<1||b.length<len)return null;const w=b.slice(b.length-len);for(const x of w)if(!fin(x))return null;return w}
+ function win(b,len){if(FAST&&len>=(b.kp|0))b.kp=len+1;if(len<1||b.length<len)return null;const w=b.slice(b.length-len);for(const x of w)if(!fin(x))return null;return w}
  const L_=(x,name)=>{const v=Math.round(num(x));if(!(v>=1))throw perr(cur.line,(name||'length')+' phải là số nguyên ≥ 1');return v};
  let cur=null;const EMPTY={};const ga=(A,Nd,ix,name,d)=>Nd[name]!==undefined?Nd[name]:A[ix]!==undefined?A[ix]:d;
- function smaW(b,len){const n0=b.length;if(len<1||n0<len)return NaN;let s=0;for(let j=n0-len;j<n0;j++){const x=b[j];if(!fin(x))return NaN;s+=x}return s/len}
+ function smaW(b,len){if(FAST&&len>=(b.kp|0))b.kp=len+1;const n0=b.length;if(len<1||n0<len)return NaN;let s=0;for(let j=n0-len;j<n0;j++){const x=b[j];if(!fin(x))return NaN;s+=x}return s/len}
  function stdevW(b,len){const w=win(b,len);if(!w)return NaN;let m=0;for(const x of w)m+=x;m/=len;let s=0;for(const x of w)s+=(x-m)**2;return Math.sqrt(s/len)}
- const BV={'last_bar_index':()=> n-1,'timenow':()=> Date.now(),'hour':()=> new Date(bars[i].t).getUTCHours(),'minute':()=> new Date(bars[i].t).getUTCMinutes(),'dayofweek':()=> new Date(bars[i].t).getUTCDay()+1,'dayofmonth':()=> new Date(bars[i].t).getUTCDate(),'month':()=> new Date(bars[i].t).getUTCMonth()+1,'year':()=> new Date(bars[i].t).getUTCFullYear(),'ta.tr':()=> trAt(i),'syminfo.mintick':()=> mintick,'syminfo.ticker':()=> opt.ticker||'','syminfo.tickerid':()=> opt.ticker||'','timeframe.period':()=> opt.tf||'','timeframe.isintraday':()=> opt.tf!=='1D','barstate.islast':()=> i===n-1,'barstate.isfirst':()=> i===0,'barstate.isconfirmed':()=> i<n-1,'barstate.isrealtime':()=> i===n-1,'strategy.long':()=>'long','strategy.short':()=>'short','strategy.fixed':()=>'fixed','strategy.cash':()=>'cash','strategy.percent_of_equity':()=>'percent_of_equity','strategy.position_size':()=> BR.pos?BR.pos.dir*BR.pos.qty:0,'strategy.position_avg_price':()=> BR.pos?BR.pos.entry:NaN,'strategy.equity':()=> BR.cash+(BR.pos?(bars[i].c-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0),'strategy.netprofit':()=> BR.cash-BR.cap,'strategy.openprofit':()=> BR.pos?(bars[i].c-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0,'strategy.initial_capital':()=> BR.cap,'strategy.opentrades':()=> BR.pos?1:0,'strategy.closedtrades':()=> BR.trades.length,'strategy.wintrades':()=> BR.trades.filter(t=>t.pnl>0).length,'strategy.losstrades':()=> BR.trades.filter(t=>t.pnl<=0).length};
+ const BV={'last_bar_index':()=> n-1,'timenow':()=> Date.now(),'hour':()=> new Date(cT[i]).getUTCHours(),'minute':()=> new Date(cT[i]).getUTCMinutes(),'dayofweek':()=> new Date(cT[i]).getUTCDay()+1,'dayofmonth':()=> new Date(cT[i]).getUTCDate(),'month':()=> new Date(cT[i]).getUTCMonth()+1,'year':()=> new Date(cT[i]).getUTCFullYear(),'ta.tr':()=> trAt(i),'syminfo.mintick':()=> mintick,'syminfo.ticker':()=> opt.ticker||'','syminfo.tickerid':()=> opt.ticker||'','timeframe.period':()=> opt.tf||'','timeframe.isintraday':()=> opt.tf!=='1D','barstate.islast':()=> i===n-1,'barstate.isfirst':()=> i===0,'barstate.isconfirmed':()=> i<n-1,'barstate.isrealtime':()=> i===n-1,'strategy.long':()=>'long','strategy.short':()=>'short','strategy.fixed':()=>'fixed','strategy.cash':()=>'cash','strategy.percent_of_equity':()=>'percent_of_equity','strategy.position_size':()=> BR.pos?BR.pos.dir*BR.pos.qty:0,'strategy.position_avg_price':()=> BR.pos?BR.pos.entry:NaN,'strategy.equity':()=> BR.cash+(BR.pos?(cC[i]-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0),'strategy.netprofit':()=> BR.cash-BR.cap,'strategy.openprofit':()=> BR.pos?(cC[i]-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0,'strategy.initial_capital':()=> BR.cap,'strategy.opentrades':()=> BR.pos?1:0,'strategy.closedtrades':()=> FAST?AG.n:BR.trades.length,'strategy.wintrades':()=> FAST?AG.w:BR.trades.filter(t=>t.pnl>0).length,'strategy.losstrades':()=> FAST?AG.n-AG.w:BR.trades.filter(t=>t.pnl<=0).length};
  BV['strategy.commission.percent']=()=>'percent';BV['strategy.commission.cash_per_contract']=()=>'cash_per_contract';BV['strategy.commission.cash_per_order']=()=>'cash_per_order';BV['syminfo.timezone']=()=>'Etc/UTC';BV['timezone']=()=>'Etc/UTC';
  const SIDX={open:0,high:1,low:2,close:3,volume:4,hl2:5,hlc3:6,ohlc4:7,hlcc4:8,time:9,bar_index:10};
- function getVar(name,node){const v=vals[name];if(v!==undefined){const x=v[i];return x===undefined?NaN:x}if(SERIES.has(name))return bAt(name,i);const f=BV[name];if(f)return f();
+ function getVar(name,node){const v=vals[name];if(v!==undefined){const x=v[i&vm[name]];return x===undefined?NaN:x}if(SERIES.has(name))return bAt(name,i);const f=BV[name];if(f)return f();
   if(name.startsWith('color.')&&COLORS[name.slice(6)])return COLORS[name.slice(6)];
   if(/^(shape|location|size|plot|hline|display|xloc|yloc|extend|position|text|font|label|line|alert|barmerge|order|scale|currency|dayofweek|format|session|adjustment)\.\w+$/.test(name))return name;
   throw perr(node.line,'Không tìm thấy biến "'+name+'"')}
@@ -843,10 +849,10 @@ function run(ast,bars,opt){
   fstack.push(fd.name);let inst;try{inst=cloneFn(fd);inst.body.forEach(function walk(s){/* pre-compile expressions */if(s.e)C(s.e);if(s.c)C(s.c);if(s.from)C(s.from);if(s.to)C(s.to);if(s.step)C(s.step);(s.then||[]).forEach(walk);(s.els||[]).forEach(walk);(s.body||[]).forEach(walk)})}finally{fstack.pop()}
   const P_=inst.params,af=P_.map((p,k)=>{const a=k<node.args.length?node.args[k]:node.named[p.src]!==undefined?node.named[p.src]:p.def;return a?C(a):null});
   for(const nk of node.nk)if(!P_.some(p=>p.src===nk))throw perr(node.line,'Hàm "'+fd.name+'" không có tham số "'+nk+'"');
-  return()=>{const v0=new Array(P_.length);for(let k=0;k<P_.length;k++)v0[k]=af[k]?af[k]():NaN;for(let k=0;k<P_.length;k++){const nm=P_[k].name;(vals[nm]||(vals[nm]=new Array(n)))[i]=v0[k]}const saved=cur;const r=execVal(inst.body);cur=saved;return r}}
+  return()=>{const v0=new Array(P_.length);for(let k=0;k<P_.length;k++)v0[k]=af[k]?af[k]():NaN;for(let k=0;k<P_.length;k++){const nm=P_[k].name;(vals[nm]||mkVal(nm))[i&vm[nm]]=v0[k]}const saved=cur;const r=execVal(inst.body);cur=saved;return r}}
  function mk(node){switch(node.k){
   case'num':case'str':case'bool':{const v=node.v;return()=>v}
-  case'id':{const name=node.name;switch(name){case'close':return()=>bars[i].c;case'open':return()=>bars[i].o;case'high':return()=>bars[i].h;case'low':return()=>bars[i].l;case'volume':return()=>bars[i].v}return()=>getVar(name,node)}
+  case'id':{const name=node.name;switch(name){case'close':return()=>cC[i];case'open':return()=>cO[i];case'high':return()=>cH[i];case'low':return()=>cL[i];case'volume':return()=>cV[i]}return()=>getVar(name,node)}
   case'tup':{const fs=node.items.map(C);return()=>fs.map(f=>f())}
   case'neg':{const e=C(node.e);return()=>-num(e())}
   case'not':{const e=C(node.e);return()=>!truthy(e())}
@@ -861,7 +867,7 @@ function run(ast,bars,opt){
    case'!=':return()=>{const a=l(),b=r();return(typeof a==='string'||typeof b==='string')?a!==b:num(a)!==num(b)}}break}
   case'idx':{const kf=C(node.i),e=node.e;
    const K=()=>{const k=Math.round(num(kf()));if(!(k>=0))throw perr(node.line,'Chỉ số lịch sử [n] phải ≥ 0');return k};
-   if(e.k==='id'){const nm=e.name,isS=SERIES.has(nm);return()=>{const k=K();const v=vals[nm];if(v!==undefined){const x=v[i-k];return x===undefined?NaN:x}if(isS)return bAt(nm,i-k);if(nm==='ta.tr')return i-k>=0?trAt(i-k):NaN;return getVar(nm,e)}}
+   if(e.k==='id'){const nm=e.name,isS=SERIES.has(nm);return()=>{const k=K();const v=vals[nm];if(v!==undefined){const j=i-k;if(j<0)return NaN;const x=v[j&vm[nm]];return x===undefined?NaN:x}if(isS)return bAt(nm,i-k);if(nm==='ta.tr')return i-k>=0?trAt(i-k):NaN;return getVar(nm,e)}}
    const ef=C(e);return()=>{const k=K();const h=st[node.id]||(st[node.id]=[]);h[i]=ef();const v=h[i-k];return v===undefined?NaN:v}}
   case'call':{const f=node.f;if(f==='input.source'||f==='input')return()=>{cur=node;return call(node)};
    if(ast.fns&&ast.fns[f])return mkUser(node,ast.fns[f]);
@@ -869,7 +875,7 @@ function run(ast,bars,opt){
    if(!h){if(NOOP.test(f))return()=>{for(let k=0;k<na;k++)af[k]();return NaN};return()=>{throw perr(node.line,'Hàm "'+f+'" chưa được hỗ trợ')}}
    return()=>{const A=new Array(na);for(let k=0;k<na;k++)A[k]=af[k]();let Nd=EMPTY;if(nn2){Nd={};for(let k=0;k<nn2;k++)Nd[nk[k]]=nf[k]()}cur=node;return h(node,A,Nd,f)}}}
   throw perr(node.line,'Biểu thức không hỗ trợ')}
- const H_212200231=(node,A,Nd,f)=>{if(!BR.init){BR.init=true;meta.kind=f==='strategy'?'strategy':'indicator';meta.title=String(ga(A,Nd,0,'title','Script'));meta.overlay=Nd.overlay!==undefined?truthy(Nd.overlay):false;if(f==='strategy'){if(!opt.forceCap&&fin(num(Nd.initial_capital)))BR.cap=num(Nd.initial_capital);if(Nd.default_qty_type)BR.qType=String(Nd.default_qty_type);if(fin(num(Nd.default_qty_value)))BR.qVal=num(Nd.default_qty_value);if(fin(num(Nd.max_lines_count)))maxLines=Math.max(1,Math.min(500,num(Nd.max_lines_count)));if(fin(num(Nd.pyramiding)))BR.pyr=Math.max(1,Math.round(num(Nd.pyramiding)));if(Nd.commission_type)BR.cType=String(Nd.commission_type);if(fin(num(Nd.commission_value)))BR.cVal=num(Nd.commission_value);if(fin(num(Nd.slippage)))BR.slip=num(Nd.slippage);meta.sdef={cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:0,mlD:0};if(PR){if(!opt.forceCap&&fin(PR.cap)&&PR.cap>0)BR.cap=PR.cap;if(PR.qType)BR.qType=String(PR.qType);if(fin(PR.qVal))BR.qVal=PR.qVal;if(fin(PR.pyr))BR.pyr=Math.max(1,Math.round(PR.pyr));if(PR.cType)BR.cType=String(PR.cType);if(fin(PR.cVal))BR.cVal=Math.max(0,PR.cVal);if(fin(PR.slip))BR.slip=Math.max(0,PR.slip);if(fin(PR.mlT))BR.mlT=Math.max(0,PR.mlT);if(fin(PR.mlD))BR.mlD=Math.max(0,PR.mlD)}}BR.cash=BR.cap;BR.peak=BR.cap;BR.eq.push({t:bars[0].t,v:BR.cap})}return NaN;
+ const H_212200231=(node,A,Nd,f)=>{if(!BR.init){BR.init=true;meta.kind=f==='strategy'?'strategy':'indicator';meta.title=String(ga(A,Nd,0,'title','Script'));meta.overlay=Nd.overlay!==undefined?truthy(Nd.overlay):false;if(f==='strategy'){if(!opt.forceCap&&fin(num(Nd.initial_capital)))BR.cap=num(Nd.initial_capital);if(Nd.default_qty_type)BR.qType=String(Nd.default_qty_type);if(fin(num(Nd.default_qty_value)))BR.qVal=num(Nd.default_qty_value);if(fin(num(Nd.max_lines_count)))maxLines=Math.max(1,Math.min(500,num(Nd.max_lines_count)));if(fin(num(Nd.pyramiding)))BR.pyr=Math.max(1,Math.round(num(Nd.pyramiding)));if(Nd.commission_type)BR.cType=String(Nd.commission_type);if(fin(num(Nd.commission_value)))BR.cVal=num(Nd.commission_value);if(fin(num(Nd.slippage)))BR.slip=num(Nd.slippage);meta.sdef={cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:0,mlD:0};if(PR){if(!opt.forceCap&&fin(PR.cap)&&PR.cap>0)BR.cap=PR.cap;if(PR.qType)BR.qType=String(PR.qType);if(fin(PR.qVal))BR.qVal=PR.qVal;if(fin(PR.pyr))BR.pyr=Math.max(1,Math.round(PR.pyr));if(PR.cType)BR.cType=String(PR.cType);if(fin(PR.cVal))BR.cVal=Math.max(0,PR.cVal);if(fin(PR.slip))BR.slip=Math.max(0,PR.slip);if(fin(PR.mlT))BR.mlT=Math.max(0,PR.mlT);if(fin(PR.mlD))BR.mlD=Math.max(0,PR.mlD)}}BR.cash=BR.cap;BR.peak=BR.cap;BR.eq.push({t:cT[0],v:BR.cap})}return NaN;
 };
  const H_100149220=(node,A,Nd,f)=>{{
    const def=ga(A,Nd,0,'defval',NaN),title=String(ga(A,Nd,1,'title','Input '+(++inpN)));
@@ -923,7 +929,7 @@ function run(ast,bars,opt){
 };
  const H_643633849=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),b=feed(S_(node),num(ga(A,Nd,0,'source'))),n0=b.length;if(n0<len)return NaN;let sm=0;for(let j=0;j<len;j++){const x=b[n0-len+j];if(!fin(x))return NaN;sm+=x*(j+1)}return sm/(len*(len+1)/2)}
 };
- const H_832789333=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),src=num(ga(A,Nd,0,'source')),v=bars[i].v,a=win(feed(sub(S_(node),'a'),src*v),len),b=win(feed(sub(S_(node),'b'),v),len);if(!a||!b)return NaN;const sb=b.reduce((x,y)=>x+y,0);return sb?a.reduce((x,y)=>x+y,0)/sb:NaN}
+ const H_832789333=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),src=num(ga(A,Nd,0,'source')),v=cV[i],a=win(feed(sub(S_(node),'a'),src*v),len),b=win(feed(sub(S_(node),'b'),v),len);if(!a||!b)return NaN;const sb=b.reduce((x,y)=>x+y,0);return sb?a.reduce((x,y)=>x+y,0)/sb:NaN}
 };
  const H_828855441=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),src=num(ga(A,Nd,0,'source')),S0=S_(node);const wm=(k,x,l)=>{const w=win(feed(sub(S0,k),x),l);if(!w)return NaN;let sm=0;for(let j=0;j<l;j++)sm+=w[j]*(j+1);return sm/(l*(l+1)/2)};const h=Math.max(1,Math.floor(len/2)),r=Math.max(1,Math.round(Math.sqrt(len)));return wm('c',2*wm('a',src,h)-wm('b',src,len),r)}
 };
@@ -935,13 +941,13 @@ function run(ast,bars,opt){
 };
  const H_728135883=(node,A,Nd,f)=>{{const a=num(ga(A,Nd,0,'source1')),b=num(ga(A,Nd,1,'source2')),S0=S_(node),pa=prevOf(sub(S0,'a'),a),pb=prevOf(sub(S0,'b'),b);if(![a,b,pa,pb].every(fin))return false;const up=pa<=pb&&a>b,dn=pa>=pb&&a<b;return f==='ta.crossover'?up:f==='ta.crossunder'?dn:(up||dn)}
 };
- const H_689157025=(node,A,Nd,f)=>{{let src,len;if(A.length===1&&Nd.source===undefined){len=L_(A[0]);src=f==='ta.highest'?bars[i].h:bars[i].l}else{src=num(ga(A,Nd,0,'source'));len=L_(ga(A,Nd,1,'length'))}const w=win(feed(S_(node),src),len);return w?(f==='ta.highest'?Math.max(...w):Math.min(...w)):NaN}
+ const H_689157025=(node,A,Nd,f)=>{{let src,len;if(A.length===1&&Nd.source===undefined){len=L_(A[0]);src=f==='ta.highest'?cH[i]:cL[i]}else{src=num(ga(A,Nd,0,'source'));len=L_(ga(A,Nd,1,'length'))}const w=win(feed(S_(node),src),len);return w?(f==='ta.highest'?Math.max(...w):Math.min(...w)):NaN}
 };
  const H_469434978=(node,A,Nd,f)=>{return stdevW(feed(S_(node),num(ga(A,Nd,0,'source'))),L_(ga(A,Nd,1,'length')));
 };
- const H_770627114=(node,A,Nd,f)=>{{const len=Math.round(num(ga(A,Nd,1,'length',1)))||1,b=feed(S_(node),num(ga(A,Nd,0,'source'))),k=b.length-1;return k-len>=0?b[k]-b[k-len]:NaN}
+ const H_770627114=(node,A,Nd,f)=>{{const len=Math.round(num(ga(A,Nd,1,'length',1)))||1,b=feed(S_(node),num(ga(A,Nd,0,'source'))),k=b.length-1;if(FAST&&len>=(b.kp|0))b.kp=len+1;return k-len>=0?b[k]-b[k-len]:NaN}
 };
- const H_106802759=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),b=feed(S_(node),num(ga(A,Nd,0,'source'))),k=b.length-1;return k-len>=0?100*(b[k]-b[k-len])/b[k-len]:NaN}
+ const H_106802759=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),b=feed(S_(node),num(ga(A,Nd,0,'source'))),k=b.length-1;if(FAST&&len>=(b.kp|0))b.kp=len+1;return k-len>=0?100*(b[k]-b[k-len])/b[k-len]:NaN}
 };
  const H_727630543=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),w=win(feed(S_(node),num(ga(A,Nd,0,'source'))),len+1);if(!w)return false;for(let j=1;j<w.length;j++)if(f==='ta.rising'?!(w[len]>w[j-1]):!(w[len]<w[j-1]))return false;return true}
 };
@@ -953,15 +959,15 @@ function run(ast,bars,opt){
 };
  const H_19772114=(node,A,Nd,f)=>{{const len=L_(ga(A,Nd,1,'length')),w=win(feed(S_(node),num(ga(A,Nd,0,'source'))),len);if(!w)return NaN;const m=w.reduce((a,b)=>a+b,0)/len;let md=0;for(const x of w)md+=Math.abs(x-m);md/=len;return md>0?(w[len-1]-m)/(0.015*md):0}
 };
- const H_605679048=(node,A,Nd,f)=>{{const src=num(ga(A,Nd,0,'source',bAt('hlc3',i))),S0=S_(node),b=recur(S0,{day:-1,pv:0,vv:0}),d=Math.floor(bars[i].t/864e5),v=bars[i].v;const c=d!==b.day?{day:d,pv:src*v,vv:v}:{day:d,pv:b.pv+src*v,vv:b.vv+v};S0.cur=c;return c.vv>0?c.pv/c.vv:src}
+ const H_605679048=(node,A,Nd,f)=>{{const src=num(ga(A,Nd,0,'source',bAt('hlc3',i))),S0=S_(node),b=recur(S0,{day:-1,pv:0,vv:0}),d=Math.floor(cT[i]/864e5),v=cV[i];const c=d!==b.day?{day:d,pv:src*v,vv:v}:{day:d,pv:b.pv+src*v,vv:b.vv+v};S0.cur=c;return c.vv>0?c.pv/c.vv:src}
 };
  const H_918616850=(node,A,Nd,f)=>{{const S0=S_(node),b=recur(S0,{v:0}),x=num(A[0]);S0.cur={v:b.v+(fin(x)?x:0)};return S0.cur.v}
 };
  const H_570672059=(node,A,Nd,f)=>{{const S0=S_(node),b=recur(S0,{v:NaN});const v=truthy(A[0])?0:(fin(b.v)?b.v+1:NaN);S0.cur={v};return v}
 };
- const H_210509587=(node,A,Nd,f)=>{{const fac=num(ga(A,Nd,0,'factor')),len=L_(ga(A,Nd,1,'atrPeriod')),S0=S_(node),a=emaS(sub(S0,'atr'),trAt(i),len,1/len),hl=(bars[i].h+bars[i].l)/2,b=recur(S0,{lb:NaN,ub:NaN,st:NaN,dir:NaN,pa:NaN});
-   let ub=hl+fac*a,lb=hl-fac*a;const pl=fin(b.lb)?b.lb:0,pu=fin(b.ub)?b.ub:0,pc=i?bars[i-1].c:NaN;lb=(lb>pl||pc<pl)?lb:pl;ub=(ub<pu||pc>pu)?ub:pu;let dir;
-   if(!fin(b.pa))dir=1;else if(b.st===b.ub)dir=bars[i].c>ub?-1:1;else dir=bars[i].c<lb?1:-1;const stv=fin(a)?(dir===-1?lb:ub):NaN;S0.cur={lb:fin(a)?lb:NaN,ub:fin(a)?ub:NaN,st:stv,dir,pa:a};return[stv,fin(a)?dir:NaN]}
+ const H_210509587=(node,A,Nd,f)=>{{const fac=num(ga(A,Nd,0,'factor')),len=L_(ga(A,Nd,1,'atrPeriod')),S0=S_(node),a=emaS(sub(S0,'atr'),trAt(i),len,1/len),hl=(cH[i]+cL[i])/2,b=recur(S0,{lb:NaN,ub:NaN,st:NaN,dir:NaN,pa:NaN});
+   let ub=hl+fac*a,lb=hl-fac*a;const pl=fin(b.lb)?b.lb:0,pu=fin(b.ub)?b.ub:0,pc=i?cC[i-1]:NaN;lb=(lb>pl||pc<pl)?lb:pl;ub=(ub<pu||pc>pu)?ub:pu;let dir;
+   if(!fin(b.pa))dir=1;else if(b.st===b.ub)dir=cC[i]>ub?-1:1;else dir=cC[i]<lb?1:-1;const stv=fin(a)?(dir===-1?lb:ub):NaN;S0.cur={lb:fin(a)?lb:NaN,ub:fin(a)?ub:NaN,st:stv,dir,pa:a};return[stv,fin(a)?dir:NaN]}
 };
  const H_855191006=(node,A,Nd,f)=>{{let p=plots.get(node.id);if(!p){plotN++;const t=ga(A,Nd,1,'title','Plot '+plotN);p={title:String(t),color:null,vals:new Array(n).fill(NaN)};plots.set(node.id,p)}const c=ga(A,Nd,2,'color',undefined);if(typeof c==='string'&&!p.color)p.color=c;p.vals[i]=(typeof c==='number'&&!fin(c))?NaN:num(A[0]);return NaN}
 };
@@ -994,7 +1000,7 @@ function run(ast,bars,opt){
  H['hline']=(node,A,Nd)=>{if(!hlines.has(node.id)){const p=num(ga(A,Nd,0,'price'));if(fin(p))hlines.set(node.id,{price:p,title:String(ga(A,Nd,1,'title','')),color:typeof ga(A,Nd,2,'color',undefined)==='string'?ga(A,Nd,2,'color'):'#787B86'})}return NaN};
  H['alertcondition']=(node,A,Nd)=>{if(FAST)return NaN;let a=aconds.get(node.id);if(!a){a={title:String(ga(A,Nd,1,'title','Cảnh báo')),msg:String(ga(A,Nd,2,'message','')),v:new Array(n).fill(false)};aconds.set(node.id,a)}a.v[i]=truthy(ga(A,Nd,0,'condition'));return NaN};
  H['alert']=(node,A,Nd)=>{if(FAST)return NaN;if(!acalls)acalls=new Array(n).fill(null);acalls[i]=String(ga(A,Nd,0,'message','Alert'));return NaN};
- function entryH(node,A,Nd){if(Nd.when!==undefined&&!truthy(Nd.when))return NaN;if(bars[i].t<RF||bars[i].t>RT)return NaN;const d=ga(A,Nd,1,'direction');if(d!=='long'&&d!=='short')throw perr(node.line,'strategy.entry cần hướng strategy.long hoặc strategy.short');const q=num(ga(A,Nd,2,'qty')),lim=num(ga(A,Nd,3,'limit')),stp=num(ga(A,Nd,4,'stop'));
+ function entryH(node,A,Nd){if(Nd.when!==undefined&&!truthy(Nd.when))return NaN;if(cT[i]<RF||cT[i]>RT)return NaN;const d=ga(A,Nd,1,'direction');if(d!=='long'&&d!=='short')throw perr(node.line,'strategy.entry cần hướng strategy.long hoặc strategy.short');const q=num(ga(A,Nd,2,'qty')),lim=num(ga(A,Nd,3,'limit')),stp=num(ga(A,Nd,4,'stop'));
   const o={id:String(ga(A,Nd,0,'id')),dir:d==='long'?1:-1,qty:fin(q)&&q>0?q:null,limit:lim,stop:stp,bar:i};if(fin(lim)||fin(stp))BR.orders[o.id]=o;else{BR.pend=o;delete BR.orders[o.id]}return NaN}
  H['strategy.entry']=entryH;H['strategy.order']=entryH;
  H['strategy.exit']=(node,A,Nd)=>{if(Nd.when!==undefined&&!truthy(Nd.when))return NaN;const fe=ga(A,Nd,1,'from_entry','');const key=fe===''?'*':String(fe),old=BR.exits[key];
@@ -1004,7 +1010,7 @@ function run(ast,bars,opt){
  function tzOff(t,tz){if(!tz)return 0;tz=String(tz).trim();let m=/^(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$/i.exec(tz);if(m)return(m[1]==='-'?-1:1)*(+m[2]*60+(+m[3]||0));if(/^(UTC|GMT|Etc\/UTC)$/i.test(tz))return 0;
   let c=TZC[tz];if(!c){let f;try{f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'})}catch(e){throw perr(cur&&cur.line,'Múi giờ không hợp lệ: "'+tz+'" (ví dụ đúng: "Asia/Ho_Chi_Minh" hoặc "GMT+7")')}c=TZC[tz]={f,memo:new Map()}}
   const key=Math.floor(t/36e5);let o=c.memo.get(key);if(o===undefined){const p={};for(const x of c.f.formatToParts(new Date(key*36e5)))p[x.type]=x.value;o=Math.round((Date.UTC(+p.year,+p.month-1,+p.day,(+p.hour)%24,+p.minute)-key*36e5)/6e4);c.memo.set(key,o)}return o}
- function tzDate(A,Nd){const t0=num(ga(A,Nd,0,'time'));const t=fin(t0)?t0:bars[i].t;return new Date(t+tzOff(t,ga(A,Nd,1,'timezone',''))*6e4)}
+ function tzDate(A,Nd){const t0=num(ga(A,Nd,0,'time'));const t=fin(t0)?t0:cT[i];return new Date(t+tzOff(t,ga(A,Nd,1,'timezone',''))*6e4)}
  H['hour']=(node,A,Nd)=>tzDate(A,Nd).getUTCHours();
  H['minute']=(node,A,Nd)=>tzDate(A,Nd).getUTCMinutes();
  H['second']=(node,A,Nd)=>tzDate(A,Nd).getUTCSeconds();
@@ -1021,8 +1027,8 @@ function run(ast,bars,opt){
  H['str.format']=(node,A)=>String(A[0]).replace(/\{(\d+)(?:,[^}]*)?\}/g,(x,k)=>{const v=A[+k+1];return v===undefined?x:fmtNum(v)});
  H['str.length']=(node,A)=>String(A[0]).length;H['str.contains']=(node,A)=>String(A[0]).includes(String(A[1]));H['str.upper']=(node,A)=>String(A[0]).toUpperCase();H['str.lower']=(node,A)=>String(A[0]).toLowerCase();
  H['barcolor']=(node,A,Nd)=>{if(FAST)return NaN;const c=ga(A,Nd,0,'color',undefined);if(typeof c==='string'){if(!barCol)barCol=new Array(n).fill(null);barCol[i]=c}return NaN};
- const msBar=n>1?(bars[n-1].t-bars[0].t)/(n-1):6e4;
- const xT=(x,useTime)=>{if(useTime)return x;const k=Math.round(x);if(k>=0&&k<n)return bars[k].t;return k<0?bars[0].t+k*msBar:bars[n-1].t+(k-n+1)*msBar};
+ const msBar=n>1?(cT[n-1]-cT[0])/(n-1):6e4;
+ const xT=(x,useTime)=>{if(useTime)return x;const k=Math.round(x);if(k>=0&&k<n)return cT[k];return k<0?cT[0]+k*msBar:cT[n-1]+(k-n+1)*msBar};
  H['line.new']=(node,A,Nd)=>{if(FAST)return NaN;const xl=String(ga(A,Nd,4,'xloc','xloc.bar_index')),bt=xl==='xloc.bar_time';const x1=num(ga(A,Nd,0,'x1')),y1=num(ga(A,Nd,1,'y1')),x2=num(ga(A,Nd,2,'x2')),y2=num(ga(A,Nd,3,'y2'));if(![x1,y1,x2,y2].every(fin))return NaN;
   const col=ga(A,Nd,6,'color',undefined),stl=String(ga(A,Nd,7,'style','line.style_solid'));lines.push({t1:xT(x1,bt),p1:y1,t2:xT(x2,bt),p2:y2,ext:String(ga(A,Nd,5,'extend','extend.none')).replace('extend.',''),color:typeof col==='string'?col:'#2962FF',style:stl.replace('line.style_',''),w:fin(num(ga(A,Nd,8,'width')))?num(ga(A,Nd,8,'width')):1});if(lines.length>maxLines)lines.shift();return lines.length};
  function call(node){
@@ -1034,28 +1040,28 @@ function run(ast,bars,opt){
   throw perr(node.line,'Hàm "'+f+'" chưa được hỗ trợ')}
  const BRK={},CNT={};
  function execVal(list){for(let k=0;k<list.length-1;k++)exec1(list[k]);const s=list[list.length-1];if(!s)return NaN;cur=s;
-  if(s.k==='expr')return ev(s.e);if(s.k==='if'){if(truthy(ev(s.c)))return execVal(s.then);return s.els?execVal(s.els):NaN}exec1(s);if(s.k==='decl'||s.k==='set'){const v=vals[s.name][i];return v===undefined?NaN:v}if(s.k==='tdecl')return s.names.map(nm=>vals[nm]?vals[nm][i]:NaN);return NaN}
+  if(s.k==='expr')return ev(s.e);if(s.k==='if'){if(truthy(ev(s.c)))return execVal(s.then);return s.els?execVal(s.els):NaN}exec1(s);if(s.k==='decl'||s.k==='set'){const v=vals[s.name][i&vm[s.name]];return v===undefined?NaN:v}if(s.k==='tdecl')return s.names.map(nm=>vals[nm]?vals[nm][i&vm[nm]]:NaN);return NaN}
  function exec(list){for(let q=0;q<list.length;q++)exec1(list[q])}
  function exec1(s){cur=s;switch(s.k){case'nop':break;
   case'while':{let guard=0;while(truthy(ev(s.c))){if(++guard>10000)throw perr(s.line,'Vòng lặp while quá 10.000 lần');try{exec(s.body)}catch(e){if(e===BRK)break;if(e===CNT)continue;throw e}}break}
   case'expr':ev(s.e);break;
-  case'decl':if(s.isVar){if(!inited.has(s.name)){inited.add(s.name);isVar[s.name]=true;if(!vals[s.name])vals[s.name]=new Array(n);vals[s.name][i]=ev(s.e)}}else{if(!vals[s.name])vals[s.name]=new Array(n);vals[s.name][i]=ev(s.e)}break;
-  case'set':{if(!vals[s.name])throw perr(s.line,'Biến "'+s.name+'" chưa được khai báo (dùng "=" trước khi dùng ":=")');let v=ev(s.e);if(s.op){const a=num(vals[s.name][i]),b=num(v);v=s.op==='+'?a+b:s.op==='-'?a-b:s.op==='*'?a*b:s.op==='/'?a/b:a%b}vals[s.name][i]=v;break}
-  case'tdecl':{const v=ev(s.e);if(!Array.isArray(v))throw perr(s.line,'Vế phải không trả về nhiều giá trị');s.names.forEach((nm,j)=>{if(nm==='_')return;if(!vals[nm])vals[nm]=new Array(n);vals[nm][i]=v[j]});break}
+  case'decl':if(s.isVar){if(!inited.has(s.name)){inited.add(s.name);isVar[s.name]=true;if(!vals[s.name])mkVal(s.name);vals[s.name][i&vm[s.name]]=ev(s.e)}}else{if(!vals[s.name])mkVal(s.name);vals[s.name][i&vm[s.name]]=ev(s.e)}break;
+  case'set':{if(!vals[s.name])throw perr(s.line,'Biến "'+s.name+'" chưa được khai báo (dùng "=" trước khi dùng ":=")');let v=ev(s.e);if(s.op){const a=num(vals[s.name][i&vm[s.name]]),b=num(v);v=s.op==='+'?a+b:s.op==='-'?a-b:s.op==='*'?a*b:s.op==='/'?a/b:a%b}vals[s.name][i&vm[s.name]]=v;break}
+  case'tdecl':{const v=ev(s.e);if(!Array.isArray(v))throw perr(s.line,'Vế phải không trả về nhiều giá trị');s.names.forEach((nm,j)=>{if(nm==='_')return;if(!vals[nm])mkVal(nm);vals[nm][i&vm[nm]]=v[j]});break}
   case'if':if(truthy(ev(s.c)))exec(s.then);else if(s.els)exec(s.els);break;
-  case'for':{const a=num(ev(s.from)),b=num(ev(s.to));let stp=s.step?num(ev(s.step)):(b>=a?1:-1);if(!fin(a)||!fin(b)||!fin(stp)||stp===0)break;if(!vals[s.name])vals[s.name]=new Array(n);let guard=0;for(let x=a;stp>0?x<=b:x>=b;x+=stp){if(++guard>10000)throw perr(s.line,'Vòng lặp quá 10.000 lần');vals[s.name][i]=x;try{exec(s.body)}catch(e){if(e===BRK)break;if(e===CNT)continue;throw e}}break}
+  case'for':{const a=num(ev(s.from)),b=num(ev(s.to));let stp=s.step?num(ev(s.step)):(b>=a?1:-1);if(!fin(a)||!fin(b)||!fin(stp)||stp===0)break;if(!vals[s.name])mkVal(s.name);let guard=0;for(let x=a;stp>0?x<=b:x>=b;x+=stp){if(++guard>10000)throw perr(s.line,'Vòng lặp quá 10.000 lần');vals[s.name][i&vm[s.name]]=x;try{exec(s.body)}catch(e){if(e===BRK)break;if(e===CNT)continue;throw e}}break}
   case'break':throw BRK;case'continue':throw CNT}}
- function closePos(px,why){const p=BR.pos,ec=commOf(px,p.qty),gross=(px-p.entry)*p.dir*p.qty,pnl=gross-p.comm-ec;BR.cash+=gross-ec;const xo=BR.exits[p.id]||BR.exits['*'];BR.trades.push({dir:p.dir,tIn:p.t,tOut:bars[i].t,entry:p.entry,exit:px,qty:p.qty,pnl,reason:why,id:p.id,n:p.n,comm:p.comm+ec,xid:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ru:Math.max(0,(p.dir>0?p.hi-p.entry:p.entry-p.lo)*p.qty),dd:Math.max(0,(p.dir>0?p.entry-p.lo:p.hi-p.entry)*p.qty)});if(why!=='Đang mở')BR.ev.push({t:bars[i].t,act:p.dir>0?'sell':'buy',q:p.qty,px,id:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ps:0});BR.pos=null;
+ function closePos(px,why){const p=BR.pos,ec=commOf(px,p.qty),gross=(px-p.entry)*p.dir*p.qty,pnl=gross-p.comm-ec;BR.cash+=gross-ec;const xo=BR.exits[p.id]||BR.exits['*'];if(FAST){if(pnl>0){AG.w++;AG.gp+=pnl}else AG.gl-=pnl;AG.n++}else BR.trades.push({dir:p.dir,tIn:p.t,tOut:cT[i],entry:p.entry,exit:px,qty:p.qty,pnl,reason:why,id:p.id,n:p.n,comm:p.comm+ec,xid:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ru:Math.max(0,(p.dir>0?p.hi-p.entry:p.entry-p.lo)*p.qty),dd:Math.max(0,(p.dir>0?p.entry-p.lo:p.hi-p.entry)*p.qty)});if(!FAST&&why!=='Đang mở')BR.ev.push({t:cT[i],act:p.dir>0?'sell':'buy',q:p.qty,px,id:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ps:0});BR.pos=null;
   delete BR.exits[p.id];const ax=BR.exits['*'];if(ax&&ax.bar<p.bar)delete BR.exits['*'];
-  BR.peak=Math.max(BR.peak,BR.cash);BR.mdd=Math.max(BR.mdd,BR.peak>0?(BR.peak-BR.cash)/BR.peak*100:0);BR.eq.push({t:bars[i].t,v:BR.cash})}
+  BR.peak=Math.max(BR.peak,BR.cash);BR.mdd=Math.max(BR.mdd,BR.peak>0?(BR.peak-BR.cash)/BR.peak*100:0);if(!FAST)BR.eq.push({t:cT[i],v:BR.cash})}
  function qtyFor(px){const eqv=BR.cash;if(BR.qType==='percent_of_equity')return eqv*BR.qVal/100/px;if(BR.qType==='cash')return BR.qVal/px;return BR.qVal}
- function enter(o,px,closePx){if(BR.halt||BR.dayHalt)return;const k=bars[i],sp=(fin(o.limit)&&!fin(o.stop))?0:BR.slip*mintick;px+=o.dir*sp;
+ function enter(o,px,closePx){if(BR.halt||BR.dayHalt)return;const k=kc(),sp=(fin(o.limit)&&!fin(o.stop))?0:BR.slip*mintick;px+=o.dir*sp;
   if(BR.pos&&BR.pos.dir!==o.dir)closePos(closePx-BR.pos.dir*BR.slip*mintick,'Đảo chiều');
   const q=o.qty!=null?o.qty:qtyFor(px);if(!(q>0))return;
   if(BR.pos){const p=BR.pos;if(p.n>=BR.pyr)return;const c=commOf(px,q);BR.cash-=c;p.comm+=c;p.entry=(p.entry*p.qty+px*q)/(p.qty+q);p.qty+=q;p.n++;BR.ev.push({t:k.t,act:o.dir>0?'buy':'sell',q,px,id:o.id,ps:p.dir*p.qty});return}
   if(BR.cash>0){const c=commOf(px,q);BR.cash-=c;BR.pos={dir:o.dir,qty:q,entry:px,t:k.t,id:o.id,n:1,bar:o.bar,best:NaN,comm:c,hi:px,lo:px};BR.ev.push({t:k.t,act:o.dir>0?'buy':'sell',q,px,id:o.id,ps:o.dir*q})}}
  const tighter=(a,b,dir)=>!fin(a)?b:!fin(b)?a:(dir>0?Math.max(a,b):Math.min(a,b));
- function fills0(){const k=bars[i],slp=BR.slip*mintick;
+ function fills0(){const k=kc(),slp=BR.slip*mintick;
   if(k.t>RT){if(BR.pos)closePos(k.o-BR.pos.dir*hs,'Hết khoảng test');BR.pend=null;BR.orders={};BR.pClose=false;return}
   if(BR.pClose&&BR.pos)closePos(k.o-BR.pos.dir*(hs+slp),'Close');BR.pClose=false;
   if(BR.pend){const o=BR.pend;BR.pend=null;enter(o,k.o+o.dir*hs,BR.pos?k.o-BR.pos.dir*hs:NaN)}
@@ -1069,19 +1075,19 @@ function run(ast,bars,opt){
   if(p.dir>0){if(fin(stp)&&k.l-hs<=stp){closePos(Math.min(stp,k.o-hs)-slp,why);return}if(fin(tp)&&k.h-hs>=tp){closePos(Math.max(tp,k.o-hs),'TP');return}}
   else{if(fin(stp)&&k.h+hs>=stp){closePos(Math.max(stp,k.o+hs)+slp,why);return}if(fin(tp)&&k.l+hs<=tp){closePos(Math.min(tp,k.o+hs),'TP');return}}
   if(hasTr){const act=fin(ex.trailPx)?ex.trailPx:p.entry+p.dir*ex.trailPts*mintick,ext=p.dir>0?k.h-hs:k.l+hs;if(fin(p.best))p.best=p.dir>0?Math.max(p.best,ext):Math.min(p.best,ext);else if(p.dir>0?ext>=act:ext<=act)p.best=ext}}
- function mlPre(){const k=bars[i];if(BR.mlD>0){let dk;try{dk=Math.floor((k.t+tzOff(k.t,'Europe/Prague')*6e4)/864e5)}catch(e){dk=Math.floor(k.t/864e5)}if(dk!==BR.dayKey){BR.dayKey=dk;BR.dayEq=BR.cash+(BR.pos?(k.o-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0);BR.dayHalt=false}}if(BR.halt||BR.dayHalt){BR.pend=null;BR.orders={}}}
-   function mlPost(){if(!(BR.mlT>0||BR.mlD>0))return;const k=bars[i];
+ function mlPre(){const k=kc();if(BR.mlD>0){let dk;try{dk=Math.floor((k.t+tzOff(k.t,'Europe/Prague')*6e4)/864e5)}catch(e){dk=Math.floor(k.t/864e5)}if(dk!==BR.dayKey){BR.dayKey=dk;BR.dayEq=BR.cash+(BR.pos?(k.o-BR.pos.entry)*BR.pos.dir*BR.pos.qty:0);BR.dayHalt=false}}if(BR.halt||BR.dayHalt){BR.pend=null;BR.orders={}}}
+   function mlPost(){if(!(BR.mlT>0||BR.mlD>0))return;const k=kc();
     const chk=(L,why,tot)=>{const p=BR.pos;if(p){const worst=p.dir>0?k.l-hs:k.h+hs;if(BR.cash+(worst-p.entry)*p.dir*p.qty<=L){const pxB=p.entry+p.dir*(L-BR.cash)/p.qty,px=p.dir>0?Math.min(k.o-hs,pxB):Math.max(k.o+hs,pxB);closePos(px,why);if(tot)BR.halt={t:k.t,why};else BR.dayHalt=true}}else if(BR.cash<=L){if(tot)BR.halt={t:k.t,why};else BR.dayHalt=true}};
     if(BR.mlT>0&&!BR.halt)chk(BR.cap*(1-BR.mlT/100),'Max Loss',true);
     if(BR.mlD>0&&!BR.dayHalt)chk(BR.dayEq-BR.cap*BR.mlD/100,'Max Loss ngày',false)}
    function fills(){mlPre();fills0();mlPost()}
    const t0=Date.now();
- for(i=0;i<n;i++){for(const nm in isVar)vals[nm][i]=vals[nm][i-1];inpN=0;plotN=0;if(BR.init&&meta.kind==='strategy')fills();exec(ast.body);if(BR.init){const k=bars[i],p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}eqb[i]=BR.cash+(p?(k.c-p.entry)*p.dir*p.qty:0);if(FAST&&(BR.halt||(PF>0&&eqb[i]<=BR.cap*(1-PF)))){if(!BR.halt)BR.pruned=true;stopAt=i;break}}
+ for(i=0;i<n;i++){for(let q=0;q<RV.length;q++)vals[RV[q]][i&RVM[q]]=undefined;for(const nm in isVar){const M=vm[nm];vals[nm][i&M]=i>0?vals[nm][(i-1)&M]:undefined}inpN=0;plotN=0;if(BR.init&&meta.kind==='strategy')fills();exec(ast.body);if(BR.init){const k=kc(),p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}const eNow=BR.cash+(p?(k.c-p.entry)*p.dir*p.qty:0);if(eqb)eqb[i]=eNow;if(FAST&&(BR.halt||(PF>0&&eNow<=BR.cap*(1-PF)))){if(!BR.halt)BR.pruned=true;stopAt=i;break}}
   if(i===0&&!BR.init)throw perr(1,'Script cần dòng strategy("Tên", overlay=true) hoặc indicator("Tên")');
   if((i&1023)===0&&Date.now()-t0>(self.PINE_MAX_MS||20000))throw perr(1,'Script chạy quá lâu (>'+Math.round((self.PINE_MAX_MS||20000)/1000)+' giây)')}
- let open=null;if(BR.pos&&n){i=stopAt;const p=BR.pos;open={dir:p.dir,pnl:(bars[stopAt].c-p.dir*hs-p.entry)*p.dir*p.qty};closePos(bars[stopAt].c-p.dir*hs,'Đang mở')}
- delete meta.seen;
- return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal,eqb,ev:BR.ev,props:{cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:BR.mlT,mlD:BR.mlD},halt:BR.halt,pruned:BR.pruned===true}}
+ let open=null;if(BR.pos&&n){i=stopAt;const p=BR.pos;open={dir:p.dir,pnl:(cC[stopAt]-p.dir*hs-p.entry)*p.dir*p.qty};closePos(cC[stopAt]-p.dir*hs,'Đang mở')}
+ delete meta.seen;{let fd=0,hi=0;for(const k in st){const v=st[k];if(!v)continue;if(Array.isArray(v)){hi++;continue}if(typeof v==='object'){if(Array.isArray(v.b))fd++;for(const q in v){const w=v[q];if(w&&typeof w==='object'&&Array.isArray(w.b))fd++}}}let full=0,ring=0;for(const k in vm){if(vm[k]===FULLM)full++;else ring++}meta.mem={vars:Object.keys(vals).length,full,ring,feeds:fd,hist:hi,n}}
+ return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal,eqb,ev:BR.ev,props:{cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:BR.mlT,mlD:BR.mlD},halt:BR.halt,pruned:BR.pruned===true,agg:FAST?AG:null}}
 return{parse,run}})();
 
 </script>
@@ -1647,7 +1653,7 @@ function pineApply(r,Pp){S.pineErr=null;S.pineMeta=r.meta;S.pinePlots=r.plots.ma
 /* ---- backtest Pine chạy nền (Web Worker) ---- */
 const PW_MIN=20000;
 function pwUse(){return!S.forceCap&&!S.pwBroken&&S.bars.length>=PW_MIN&&typeof Worker!=='undefined'&&typeof Blob!=='undefined'&&!!document.getElementById('pineSrc')}
-function pwSrc(){return'self.PINE_MAX_MS=1200000;\n'+document.getElementById('pineSrc').textContent+'\n;self.onmessage=function(ev){var d=ev.data,r;try{var n=d.n,bars=new Array(n);for(var i=0;i<n;i++)bars[i]={t:d.t[i],o:d.o[i],h:d.h[i],l:d.l[i],c:d.c[i],v:d.v[i]};r=PINE.run(PINE.parse(d.code),bars,d.opt)}catch(e){self.postMessage({id:d.id,ok:false,err:{message:String(e&&e.message||e),line:e&&e.line||0}});return}try{self.postMessage({id:d.id,ok:true,r:r})}catch(e){self.postMessage({id:d.id,ok:false,sys:true,err:{message:String(e&&e.message||e)}})}};'}
+function pwSrc(){return'self.PINE_MAX_MS=1200000;\n'+document.getElementById('pineSrc').textContent+'\n;self.onmessage=function(ev){var d=ev.data,r;try{r=PINE.run(PINE.parse(d.code),null,Object.assign({},d.opt,{cols:{t:d.t,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v}}))}catch(e){self.postMessage({id:d.id,ok:false,err:{message:String(e&&e.message||e),line:e&&e.line||0}});return}try{self.postMessage({id:d.id,ok:true,r:r})}catch(e){self.postMessage({id:d.id,ok:false,sys:true,err:{message:String(e&&e.message||e)}})}};'}
 function pwKill(){if(S.pw){try{S.pw.w.terminate()}catch{}S.pw=null}clearInterval(S.pwTick)}
 function pwSys(msg){pwKill();S.pwBroken=true;toast('Không chạy nền được ('+msg+'), chuyển sang chạy trực tiếp');if(S.strat&&isPine())runPineBT()}
 function pwRun(code,opt){const B=S.bars,n=B.length;if(S.pw&&S.pw.busy)pwKill();
@@ -2966,81 +2972,104 @@ function gotoTrade(t){if(!t||!S.bars.length)return;const B=S.bars;if(t.tOut<B[0]
 function applyMaxLoss(t,d){if(!S.strat){toast('Hãy thêm chiến lược trước');return}if(isPine())S.strat.p.props={...(S.strat.p.props||{}),mlT:t,mlD:d};else{S.risk.mlT=t;S.risk.mlD=d}saveStrat();runBtSoon(0);toast('Đã đặt Max Loss: tổng '+t+'% · ngày '+d+'% vốn')}
 tg('btnFtMl',()=>applyMaxLoss(Number($('ftMax').value)||0,Number($('ftDaily').value)||0));
 tg('btnMlOff',()=>applyMaxLoss(0,0));
-/* ================= TỐI ƯU THÔNG SỐ (đa luồng, quét thông minh, lưu thông số gần nhất) ================= */
-const OPT_DEF={mode:'auto',budget:20000,threads:'auto',useN:'100000',rank:'net',prune:50,keep:20000,minTr:10,autosave:true};
-const OPT={params:[],res:[],sort:{k:'net',dir:-1},running:false,workers:[],sel:null,stat:{done:0,pruned:0,err:0,low:0},runKeys:[],...OPT_DEF};
+/* ================= TỐI ƯU THÔNG SỐ (đa luồng, quản lý RAM, quét thông minh, lưu thông số gần nhất) ================= */
+const OPT_DEF={mode:'auto',budget:20000,threads:'auto',useN:'100000',rank:'net',prune:50,keep:20000,minTr:10,ram:6,autosave:true};
+const OPT={params:[],res:[],sort:{k:'net',dir:-1},running:false,workers:[],sel:null,stat:{done:0,pruned:0,err:0,low:0},runKeys:[],probe:null,...OPT_DEF};
 function optStore(){const o=LS.get('xt4_optcfg',null);return o&&typeof o==='object'?o:{}}
 (function(){const c=optStore().cfg||{};const num=(v,d,lo,hi)=>Number.isFinite(+v)&&+v>=lo&&+v<=hi?+v:d;
- OPT.mode=['auto','grid','rand','smart'].includes(c.mode)?c.mode:OPT_DEF.mode;OPT.budget=num(c.budget,OPT_DEF.budget,1,1e9);OPT.threads=c.threads==='auto'||Number.isFinite(+c.threads)&&+c.threads>=1?(c.threads==='auto'?'auto':+c.threads):'auto';
- OPT.useN=['20000','50000','100000','200000','500000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.autosave=c.autosave!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4)})();
+ OPT.mode=['auto','grid','rand','smart'].includes(c.mode)?c.mode:OPT_DEF.mode;OPT.budget=num(c.budget,OPT_DEF.budget,1,1e12);OPT.threads=c.threads==='auto'||(Number.isFinite(+c.threads)&&+c.threads>=1)?(c.threads==='auto'?'auto':+c.threads):'auto';
+ OPT.useN=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.ram=num(c.ram,OPT_DEF.ram,1,128);OPT.autosave=c.autosave!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4)})();
 function optSave(){const st=optStore();st.cfg={...(st.cfg||{}),autosave:OPT.autosave};
- if(OPT.autosave){Object.assign(st.cfg,{mode:OPT.mode,budget:OPT.budget,threads:OPT.threads,useN:OPT.useN,rank:OPT.rank,prune:OPT.prune,keep:OPT.keep,minTr:OPT.minTr,rate:OPT.rate||0,rateN:OPT.rateN||0,rateW:OPT.rateW||0});
+ if(OPT.autosave){Object.assign(st.cfg,{mode:OPT.mode,budget:OPT.budget,threads:OPT.threads,useN:OPT.useN,rank:OPT.rank,prune:OPT.prune,keep:OPT.keep,minTr:OPT.minTr,ram:OPT.ram,rate:OPT.rate||0,rateN:OPT.rateN||0,rateW:OPT.rateW||0});
   const p={};for(const q of OPT.params)p[q.key]={on:q.on,from:q.from,to:q.to,step:q.step};st.by=st.by||{};if(OPT.stratKey!=null)st.by[OPT.stratKey]=p;st.last={...(st.last||{}),...p}}
  LS.set('xt4_optcfg',st)}
 function optApplySaved(){if(!OPT.autosave)return;const st=optStore(),sv={...(st.last||{}),...((st.by&&st.by[OPT.stratKey])||{})};
  for(const q of OPT.params){const s=sv[q.key];if(!s||typeof s!=='object')continue;if(Number.isFinite(+s.from))q.from=+s.from;if(Number.isFinite(+s.to))q.to=+s.to;if(Number.isFinite(+s.step)&&+s.step>0)q.step=+s.step;q.on=!!s.on}}
 const OPT_MODES={auto:'Tự động (chọn theo số tổ hợp)',grid:'Quét toàn bộ (grid, thử hết)',rand:'Ngẫu nhiên (lấy mẫu)',smart:'Thông minh (di truyền – nhanh nhất)'};
-/* ---- worker: mỗi luồng chạy các lô tổ hợp do luồng chính giao ---- */
+const fGB=b=>b>=1e9?(b/1e9).toFixed(b>=1e10?0:1)+' GB':Math.round(b/1e6)+' MB';
+/* ---- worker: dữ liệu nến ở dạng cột (Float64Array), chạy từng lô tổ hợp ---- */
 function optWorkerMain(){
- var bars=null,ast=null,base=null,keys=null;
+ var cols=null,ast=null,base=null,keys=null;
  self.onmessage=function(ev){var d=ev.data;
-  if(d.type==='init'){var n=d.n;bars=new Array(n);for(var i=0;i<n;i++)bars[i]={t:d.t[i],o:d.o[i],h:d.h[i],l:d.l[i],c:d.c[i],v:d.v[i]};try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;keys=d.keys;self.postMessage({type:'ready'});return}
+  if(d.type==='init'){cols={t:d.t,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v};d.t=d.o=d.h=d.l=d.c=d.v=null;try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;keys=d.keys;self.postMessage({type:'ready'});return}
   if(d.type==='run'){var out=[],B=d.batch;
    for(var j=0;j<B.length;j++){var c=B[j],inp={},q;for(q=0;q<keys.length;q++)inp[keys[q]]=c.v[q];
-    var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,inp)}),m=null,t0=Date.now();
-    try{var r=PINE.run(ast,bars,opt),T=r.trades,w=0,gp=0,gl=0;for(q=0;q<T.length;q++){var p=T[q].pnl;if(p>0){w++;gp+=p}else gl-=p}
-     m={net:r.end-r.cap,cap:r.cap,pf:gl>0?gp/gl:(gp>0?999:0),wr:T.length?w/T.length*100:0,n:T.length,mdd:r.mdd,halt:r.halt?r.halt.why:'',pr:!!r.pruned,ms:Date.now()-t0}}catch(e){m={err:String(e.message||e),ms:Date.now()-t0}}
+    var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,inp),cols:cols}),m=null,t0=Date.now();
+    try{var r=PINE.run(ast,null,opt),g=r.agg;
+     m={net:r.end-r.cap,cap:r.cap,pf:g.gl>0?g.gp/g.gl:(g.gp>0?999:0),wr:g.n?g.w/g.n*100:0,n:g.n,mdd:r.mdd,halt:r.halt?r.halt.why:'',pr:!!r.pruned,ms:Date.now()-t0}}catch(e){m={err:String(e.message||e),ms:Date.now()-t0}}
     out.push({id:c.id,v:c.v,m:m})}
    self.postMessage({type:'res',arr:out})}}}
 function optWorkerSrc(){return'self.PINE_MAX_MS=3600000;\n'+document.getElementById('pineSrc').textContent+'\n;('+optWorkerMain.toString()+')();'}
-/* ---- thông số quét ---- */
+/* ---- thông số quét: chỉ lưu (từ, bước, số giá trị) – không tạo mảng giá trị ---- */
 function optParamsInit(){const M=S.pineMeta,cur=(S.strat&&S.strat.p.inputs)||{};OPT.params=((M&&M.inputs)||[]).filter(x=>x.type==='int'||x.type==='float').map(x=>{const v=cur[x.key]!==undefined?Number(cur[x.key]):Number(x.def),int=x.type==='int',stp=Number.isFinite(x.step)&&x.step>0?x.step:(int?Math.max(1,Math.round(Math.abs(v)/10)):+(Math.abs(v)/10||.1).toPrecision(1));
   return{key:x.key,on:false,int,from:int?Math.max(Number.isFinite(x.min)?x.min:-1e9,Math.round(v-stp*2)):+(v-stp*2).toFixed(6),to:int?Math.round(v+stp*2):+(v+stp*2).toFixed(6),step:stp,cur:v}});optApplySaved()}
-function optPlan(){const keys=[],vals=[];let total=1;for(const p of OPT.params.filter(p=>p.on)){const k=Math.floor((p.to-p.from)/p.step+1e-9)+1;if(!(k>=1)||k>5e6||!(p.step>0))return null;const a=new Array(k);for(let j=0;j<k;j++)a[j]=p.int?Math.round(p.from+j*p.step):+(p.from+j*p.step).toFixed(8);keys.push(p.key);vals.push(a);total*=k;if(total>9e15)return null}return keys.length?{keys,vals,total}:null}
+function optPlan(){const keys=[],dims=[],from=[],step=[],isInt=[];let total=1;for(const p of OPT.params.filter(p=>p.on)){if(!(p.step>0)||!Number.isFinite(p.from)||!Number.isFinite(p.to))return null;const k=Math.floor((p.to-p.from)/p.step+1e-9)+1;if(!(k>=1)||k>1e9)return null;keys.push(p.key);dims.push(k);from.push(p.from);step.push(p.step);isInt.push(p.int);total*=k;if(total>9e15)return null}return keys.length?{keys,dims,from,step,isInt,total}:null}
+const optVal=(P,q,j)=>P.isInt[q]?Math.round(P.from[q]+j*P.step[q]):+(P.from[q]+j*P.step[q]).toFixed(8);
 function optCount(){const p=optPlan();return p?p.total:0}
 const optHC=()=>Math.max(1,Math.min(64,navigator.hardwareConcurrency||4));
-function optThreads(N,limit){let w=OPT.threads==='auto'?Math.max(1,Math.min(32,optHC()-2)):Math.max(1,Math.min(64,+OPT.threads||1));const perW=N*150,cap=Math.max(1,Math.floor(8e9/perW));return Math.max(1,Math.min(w,cap,limit||w))}
 function optModeEff(total){return OPT.mode!=='auto'?OPT.mode:(total<=OPT.budget?'grid':'smart')}
 function optBudget(mode,total){return mode==='grid'?total:Math.min(OPT.budget,total)}
 function optNData(){const n=S.bars.length;return OPT.useN==='all'?n:Math.min(n,Number(OPT.useN))}
 function fmtDur(s){if(!Number.isFinite(s))return'—';if(s<90)return Math.round(s)+' giây';if(s<5400)return Math.round(s/60)+' phút';if(s<172800)return(s/3600).toFixed(1)+' giờ';return(s/86400).toFixed(1)+' ngày'}
-function optRate(N,W){if(!OPT.rate||!OPT.rateN||!OPT.rateW)return 0;return OPT.rate*(OPT.rateN/Math.max(1,N))*(W/OPT.rateW)}
+/* ---- thử chạy mẫu nhỏ ngay trên luồng chính: đo RAM mỗi nến + tốc độ để lập kế hoạch ---- */
+function optColsOf(B,off,N){const t=new Float64Array(N),o=new Float64Array(N),h=new Float64Array(N),l=new Float64Array(N),c=new Float64Array(N),v=new Float64Array(N);for(let i=0;i<N;i++){const k=B[off+i];t[i]=k.t;o[i]=k.o;h[i]=k.h;l[i]=k.l;c[i]=k.c;v[i]=k.v}return{t,o,h,l,c,v}}
+function optBaseOpt(){const P=S.strat.p;return{inputs:{...(P.inputs||{})},cap:S.risk.cap,forceCap:false,props:P.props||null,from:0,to:0,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short,fast:true,pruneFrac:0}}
+function optProbe(force){if(!isPine()||!S.bars.length)return null;const P=S.strat.p,key=(P.code||'').length+'|'+(P.code||'').slice(0,80)+'|'+JSON.stringify(P.inputs||{})+'|'+S.sym+'|'+S.tf;
+ if(!force&&OPT.probe&&OPT.probe.key===key)return OPT.probe;
+ const B=S.bars,n0=Math.min(B.length,6000),cols=optColsOf(B,B.length-n0,n0),ast=PINE.parse(P.code||''),o={...optBaseOpt(),cols};let r,ms=0;
+ try{PINE.run(ast,null,o);const t0=performance.now();r=PINE.run(ast,null,o);ms=performance.now()-t0}catch(e){OPT.probe={key,err:e.message||String(e)};return OPT.probe}
+ const mem=r.meta.mem||{full:8,hist:0,feeds:3,ring:0};OPT.probe={key,mem,usPerBar:Math.max(0.3,ms*1000/n0)};return OPT.probe}
+/* ---- kế hoạch RAM: bao nhiêu luồng / bao nhiêu nến để KHÔNG tràn bộ nhớ trình duyệt ---- */
+function optMemPlan(N,wantW){const pr=optProbe(false),m=(pr&&pr.mem)||{full:8,hist:0,feeds:3};
+ const heapBar=1.35*(24*m.full+24*m.hist+12*m.feeds)+40,per=n=>n*(48+heapBar)+80e6;     // 48 B/nến cột Float64 + heap V8 + hệ thống
+ const hl=(performance.memory&&performance.memory.jsHeapSizeLimit)||2.1e9,heapOK=n=>n*heapBar+80e6<0.4*hl,cap=OPT.ram*1e9;
+ let n=N;while(n>20000&&(per(n)>cap||!heapOK(n)))n=Math.floor(n*0.92);
+ const wMax=Math.max(1,Math.floor(cap/per(n))),W=Math.max(1,Math.min(wantW,wMax));
+ return{N:n,W,per:per(n),total:per(n)*W,wMax,reducedN:n<N,usPerBar:pr&&pr.usPerBar||8,probeErr:pr&&pr.err}}
+function optWantW(){return OPT.threads==='auto'?Math.max(1,Math.min(32,optHC()-2)):Math.max(1,Math.min(64,+OPT.threads||1))}
+function optEta(plan,total,mode){const M=optMemPlan(optNData(),optWantW()),perRun=M.N*M.usPerBar/1000,pr=OPT.prune>0?0.8:1;return{M,run:optBudget(mode,total),sec:optBudget(mode,total)*perRun*pr/(M.W*0.85)/1000}}
 function openOpt(){if(!isPine()||!S.pineMeta){toast('Tối ưu chỉ hỗ trợ chiến lược Pine Script đang chạy trên biểu đồ');return}
  if(!OPT.running&&(!OPT.params.length||OPT.stratKey!==stratKey())){OPT.stratKey=stratKey();optParamsInit();OPT.res=[];OPT.stat={done:0,pruned:0,err:0,low:0}}
  else if(OPT.stratKey==null){OPT.stratKey=stratKey()}
  if(!S.bars.length)return;renderOpt();openDlg($('dlgOpt'))}
 function optSel(label,opts,get,set,title){const f=el('label','fl');f.append(document.createTextNode(label));const s=el('select');if(title)s.title=title;for(const[v,t]of opts){const o=el('option');o.value=String(v);o.textContent=t;s.append(o)}s.value=String(get());s.addEventListener('change',()=>{set(s.value);optSave();optInfo()});f.append(s);return f}
-function optNum(label,get,set,min,max,title){const f=el('label','fl');f.append(document.createTextNode(label));const i=el('input');i.type='number';i.min=min;i.max=max;i.step='any';if(title)i.title=title;i.value=get();i.addEventListener('input',()=>{const v=Number(i.value);if(i.value!==''&&Number.isFinite(v)){set(Math.max(min,Math.min(max,v)));optSave();optInfo()}});f.append(i);return f}
+function optNum(label,get,set,min,max,title){const f=el('label','fl');f.append(document.createTextNode(label));const i=el('input');i.type='number';i.min=min;i.max=max;i.step='any';if(title)i.title=title;i.value=get();i.addEventListener('input',()=>{const v=Number(i.value);if(i.value!==''&&Number.isFinite(v)){set(Math.max(min,Math.min(max,v)));optSave();clearTimeout(OPT.infoT);OPT.infoT=setTimeout(optInfo,200)}});f.append(i);return f}
 function renderOpt(){const L=$('optL'),R=$('optR');L.replaceChildren();R.replaceChildren();
- L.append(el('div','note','Tích chọn các input số cần quét rồi đặt Từ / Đến / Bước. Mỗi tổ hợp chạy 1 backtest đầy đủ trên nhiều luồng nền. Với nhiều tổ hợp, dùng chế độ "Thông minh" để tìm vùng tốt mà không phải thử hết.'));
+ L.append(el('div','note','Tích chọn các input số cần quét rồi đặt Từ / Đến / Bước. Mỗi tổ hợp chạy 1 backtest đầy đủ trên nhiều luồng nền. Với nhiều tổ hợp, dùng chế độ "Thông minh". Ứng dụng tự tính số luồng sao cho không vượt giới hạn RAM bên dưới.'));
  if(!OPT.params.length)L.append(el('p','note err','Script không có input số (int/float) để tối ưu.'));
  const hd=el('div','opt-p');for(const t of['','Input','Từ','Đến','Bước']){hd.append(el('b',null,t))}hd.style.color='var(--muted)';L.append(hd);
- for(const p of OPT.params){const r=el('div','opt-p'),c=el('input');c.type='checkbox';c.checked=p.on;c.addEventListener('change',()=>{p.on=c.checked;optSave();optInfo()});const mk=k=>{const i=el('input');i.type='number';i.step='any';i.value=p[k];i.addEventListener('input',()=>{const v=Number(i.value);if(i.value!==''&&Number.isFinite(v)){p[k]=v;optSave();optInfo()}});return i};r.append(c,el('span',null,''),mk('from'),mk('to'),mk('step'));r.querySelector('span').innerHTML=p.key+' <span class="hint">('+p.cur+')</span>';L.append(r)}
- const inf=el('div','note');inf.id='optInfo';inf.style.cssText='margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--panel2);color:var(--text)';L.append(inf);
+ for(const p of OPT.params){const r=el('div','opt-p'),c=el('input');c.type='checkbox';c.checked=p.on;c.addEventListener('change',()=>{p.on=c.checked;optSave();optInfo()});const mk=k=>{const i=el('input');i.type='number';i.step='any';i.value=p[k];i.addEventListener('input',()=>{const v=Number(i.value);if(i.value!==''&&Number.isFinite(v)){p[k]=v;optSave();clearTimeout(OPT.infoT);OPT.infoT=setTimeout(optInfo,200)}});return i};r.append(c,el('span',null,''),mk('from'),mk('to'),mk('step'));r.querySelector('span').innerHTML=p.key+' <span class="hint">('+p.cur+')</span>';L.append(r)}
+ const inf=el('div','note');inf.id='optInfo';inf.style.cssText='margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--panel2);color:var(--text);line-height:1.55';L.append(inf);
  const n=S.bars.length,hc=optHC();
  const thr=[['auto','Tự động ('+Math.max(1,Math.min(32,hc-2))+' luồng)']];for(const k of[1,2,4,6,8,12,16,20,24,32,48,64])if(k<=hc)thr.push([k,k+' luồng']);if(!thr.some(x=>x[0]===hc)&&hc<=64)thr.push([hc,hc+' luồng (tối đa)']);
+ const ramOpts=[2,3,4,6,8,12,16,24,32,48,64].map(g=>[g,g+' GB']);if(!ramOpts.some(x=>x[0]===OPT.ram))ramOpts.push([OPT.ram,OPT.ram+' GB']);ramOpts.sort((a,b)=>a[0]-b[0]);
  const grid=el('div','opt-set');
  grid.append(optSel('Chế độ tìm kiếm',Object.entries(OPT_MODES),()=>OPT.mode,v=>OPT.mode=v,'Tự động: thử hết nếu ít tổ hợp, ngược lại dùng tìm kiếm thông minh'),
-  optNum('Số tổ hợp tối đa (ngẫu nhiên / thông minh)',()=>OPT.budget,v=>OPT.budget=Math.round(v),1,1e9,'Ngân sách số lần backtest khi không quét toàn bộ'),
-  optSel('Số luồng chạy nền',thr,()=>OPT.threads,v=>OPT.threads=v==='auto'?'auto':+v,'Máy mạnh: chọn nhiều luồng để nhanh hơn (tốn RAM tương ứng)'),
-  optSel('Dữ liệu dùng để tối ưu',[['20000','20.000 nến cuối'],['50000','50.000 nến cuối'],['100000','100.000 nến cuối'],['200000','200.000 nến cuối'],['500000','500.000 nến cuối'],['all','Tất cả ('+fK(n)+' nến)']],()=>OPT.useN,v=>OPT.useN=v,'Ít nến hơn = nhanh hơn tỉ lệ thuận'),
+  optNum('Số tổ hợp tối đa (ngẫu nhiên / thông minh)',()=>OPT.budget,v=>OPT.budget=Math.round(v),1,1e12,'Ngân sách số lần backtest khi không quét toàn bộ'),
+  optSel('Số luồng chạy nền (tối đa)',thr,()=>OPT.threads,v=>OPT.threads=v==='auto'?'auto':+v,'Số luồng thực tế có thể thấp hơn nếu không đủ RAM'),
+  optSel('Giới hạn RAM cho tối ưu',ramOpts,()=>OPT.ram,v=>OPT.ram=+v,'Tổng RAM mà các luồng nền được phép dùng. Máy nhiều RAM: tăng lên để chạy nhiều luồng hơn với dữ liệu lớn'),
+  optSel('Dữ liệu dùng để tối ưu',[['20000','20.000 nến cuối'],['50000','50.000 nến cuối'],['100000','100.000 nến cuối'],['200000','200.000 nến cuối'],['500000','500.000 nến cuối'],['1000000','1.000.000 nến cuối'],['2000000','2.000.000 nến cuối'],['all','Tất cả ('+fK(n)+' nến)']],()=>OPT.useN,v=>OPT.useN=v,'Ít nến hơn = nhanh hơn và ít RAM hơn, tỉ lệ thuận'),
   optSel('Xếp hạng theo',[['net','Lợi nhuận ròng'],['pf','Profit factor'],['wr','Tỷ lệ thắng'],['nd','Lợi nhuận / Max DD'],['mdd','Max drawdown (thấp nhất)']],()=>OPT.rank,v=>{OPT.rank=v;OPT.sort={k:v,dir:v==='mdd'?1:-1};optTable()}),
   optNum('Loại sớm khi vốn giảm quá (% vốn, 0 = tắt)',()=>OPT.prune,v=>OPT.prune=v,0,99,'Dừng ngay tổ hợp bị lỗ nặng để tiết kiệm thời gian; tổ hợp bị loại không vào bảng kết quả'),
   optNum('Số lệnh tối thiểu để được xếp hạng',()=>OPT.minTr,v=>OPT.minTr=Math.round(v),0,1e6,'Tránh chọn tổ hợp chỉ có vài lệnh may mắn'),
   optSel('Giữ trong bộ nhớ',[[5000,'5.000 kết quả tốt nhất'],[20000,'20.000 kết quả tốt nhất'],[50000,'50.000 kết quả tốt nhất'],[100000,'100.000 kết quả tốt nhất']],()=>OPT.keep,v=>OPT.keep=+v,'Chỉ giữ nhóm tốt nhất để không tràn RAM khi chạy hàng triệu tổ hợp'));
  L.append(grid);
  const ck=el('label','chk');ck.style.margin='8px 0';const cb=el('input');cb.type='checkbox';cb.checked=OPT.autosave;cb.addEventListener('change',()=>{OPT.autosave=cb.checked;optSave();toast(cb.checked?'Sẽ tự động lưu thông số tối ưu gần nhất':'Đã tắt tự động lưu thông số tối ưu')});ck.append(cb,document.createTextNode(' Tự động lưu thông số lần tối ưu gần nhất (dùng lại cho lần sau)'));L.append(ck);
-  const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);
+ const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);
  const rs=el('button','btn ghost sm','Đặt lại mặc định');rs.type='button';rs.title='Xóa thông số đã lưu của chiến lược này';rs.addEventListener('click',()=>{if(OPT.running){toast('Hãy dừng tối ưu trước');return}const st=optStore();if(st.by)delete st.by[OPT.stratKey];st.last={};LS.set('xt4_optcfg',st);const sv=OPT.autosave;OPT.autosave=false;optParamsInit();OPT.autosave=sv;renderOpt();toast('Đã đặt lại thông số quét về mặc định')});
  const row=el('div','row');row.append(ap,ex,rs);L.append(row);
  R.append(el('div','prog','<i id="optBar"></i>'));const msg=el('div','note');msg.id='optMsg2';R.append(msg);const t=el('div','opt-t');t.id='optT';R.append(t);optInfo();optTable();optGoUi();optProg()}
 function optInfo(){const e=$('optInfo');if(!e)return;const plan=optPlan();if(!plan){e.textContent=OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước chưa hợp lệ.':'Tích chọn ít nhất 1 input.';return}
- const total=plan.total,mode=optModeEff(total),run=optBudget(mode,total),N=optNData(),W=optThreads(N,run),r=optRate(N,W);
- let s='Lưới: '+fK(total)+' tổ hợp · Chế độ: '+OPT_MODES[mode].split(' (')[0]+' · Sẽ chạy: '+fK(run)+' · '+W+' luồng';
- s+=r?(' · ước tính ~'+fmtDur(run/r)+' (theo lần chạy trước)'):' · chưa có số liệu tốc độ (sẽ hiện sau vài giây chạy)';
- if(mode==='grid'&&total>100000)s+='. Quét toàn bộ số lượng này rất lâu – nên chọn "Thông minh".';e.textContent=s}
+ const total=plan.total,mode=optModeEff(total);let E;try{E=optEta(plan,total,mode)}catch(err){e.textContent='Không đọc được script: '+(err.message||err);return}
+ const M=E.M;if(M.probeErr){e.textContent='Script lỗi khi chạy thử: '+M.probeErr;return}
+ const rate=OPT.rate&&OPT.rateN?OPT.rate*(OPT.rateN/M.N)*(M.W/Math.max(1,OPT.rateW)):0,sec=rate?E.run/rate:E.sec;
+ let s='Lưới: '+fK(total)+' tổ hợp · Chế độ: '+OPT_MODES[mode].split(' (')[0]+' · Sẽ chạy: '+fK(E.run)+' tổ hợp\n';
+ s+='Dữ liệu: '+fK(M.N)+' nến'+(M.reducedN?' (đã giảm từ '+fK(optNData())+' để vừa RAM)':'')+' · '+M.W+' luồng'+(M.W<optWantW()?' (giảm từ '+optWantW()+' vì giới hạn RAM)':'')+'\n';
+ s+='RAM ước tính: ~'+fGB(M.total)+' ('+fGB(M.per)+'/luồng) trong giới hạn '+OPT.ram+' GB · Thời gian ước tính ~'+fmtDur(sec)+(rate?' (theo lần chạy trước)':'');
+ if(mode==='grid'&&total>100000)s+='\n⚠ Quét toàn bộ số lượng này rất lâu – nên chọn "Thông minh".';
+ e.style.whiteSpace='pre-line';e.textContent=s}
 function optGoUi(){const b=$('optGo');if(b){b.textContent=OPT.running?'■ Dừng':'▶ Chạy tối ưu';b.classList.toggle('blue',!OPT.running)}}
-function optStop(){for(const w of OPT.workers){try{w.w.terminate()}catch{}}OPT.workers=[];OPT.running=false;optGoUi()}
+function optStop(){for(const w of OPT.workers){try{w.w.terminate()}catch{}}OPT.workers=[];OPT.running=false;clearTimeout(OPT.bootT);optGoUi()}
 function optRowScore(r){const k=OPT.rank;return k==='net'?r.net:k==='pf'?r.pf:k==='wr'?r.wr:k==='nd'?r.nd:-r.mdd}
 function optMkRow(x){const m=x.m;return{id:x.id,v:x.v,net:m.net,netPct:m.net/(m.cap||1)*100,pf:m.pf,wr:m.wr,n:m.n,mdd:m.mdd,nd:m.mdd>0&&m.cap?m.net/(m.mdd/100*m.cap):(m.net>0?1e9:0),halt:m.halt}}
 function optCellVal(r,k){const i=OPT.runKeys.indexOf(k);return i>=0?r.v[i]:r[k]}
@@ -3051,35 +3080,38 @@ function optTable(){const t=$('optT');if(!t)return;t.replaceChildren();if(!OPT.r
  const tb=el('table'),th=el('thead'),hr=el('tr');hr.append(el('th',null,'#'));for(const[kk,l]of cols){const h=el('th',null,l+(OPT.sort.k===kk?(d>0?' ▲':' ▼'):''));h.addEventListener('click',()=>{OPT.sort={k:kk,dir:OPT.sort.k===kk?-OPT.sort.dir:-1};optTable()});hr.append(h)}th.append(hr);tb.append(th);const bd=el('tbody');
  rows.slice(0,300).forEach((r,i)=>{const tr=el('tr','clk');if(OPT.sel===r.id)tr.style.background='var(--panel2)';tr.append(el('td',null,String(i+1)));for(const[kk]of cols){const v=optCellVal(r,kk);const td=el('td',kk==='net'||kk==='netPct'?(v>=0?'pos':'neg'):null,v==null?'—':kk==='n'?fK(v):pk.includes(kk)?String(v):kk==='pf'?(v>=999?'∞':fn(v,2)):kk==='nd'?(v>=1e8?'∞':fn(v,2)):fn(v,kk==='net'?0:2));tr.append(td)}tr.addEventListener('click',()=>{OPT.sel=r.id;optTable()});bd.append(tr)});tb.append(bd);t.append(tb)}
 function optTableSoon(){if(OPT.tbT)return;OPT.tbT=setTimeout(()=>{OPT.tbT=0;optTable()},Math.max(500,Math.min(3000,OPT.res.length/40)))}
+function optMainMemBad(){const pm=performance.memory;return!!(pm&&pm.jsHeapSizeLimit&&pm.usedJSHeapSize>0.82*pm.jsHeapSizeLimit)}
 function optProg(){const bar=$('optBar'),msg=$('optMsg2'),S_=OPT.stat;if(!S_||!S_.total)return;const got=S_.done,el_=(Date.now()-OPT.t0)/1000,rate=got/Math.max(.001,el_);
  if(bar)bar.style.width=Math.min(100,got/S_.total*100)+'%';
  const eta=rate>0?(S_.total-got)/rate:NaN;
- const txt=fK(got)+' / '+fK(S_.total)+' tổ hợp · '+fn(rate,rate<10?2:1)+'/giây · '+fmtDur(el_)+(OPT.running?' · còn ~'+fmtDur(eta):'')+' · '+S_.W+' luồng'+(S_.pruned?' · loại sớm '+fK(S_.pruned):'')+(S_.low?' · ít lệnh '+fK(S_.low):'')+(S_.err?' · lỗi '+fK(S_.err):'')+(S_.errMsg?' ('+S_.errMsg+')':'');
- if(msg)msg.textContent=txt;if(OPT.running&&Date.now()-(OPT.stT||0)>1500){OPT.stT=Date.now();status('⚙ Tối ưu: '+fK(got)+'/'+fK(S_.total)+' · còn ~'+fmtDur(eta),'warn')}}
+ const txt=fK(got)+' / '+fK(S_.total)+' tổ hợp · '+fn(rate,rate<10?2:1)+'/giây · '+fmtDur(el_)+(OPT.running?' · còn ~'+fmtDur(eta):'')+' · '+S_.W+' luồng · RAM ~'+fGB(S_.mem||0)+(S_.pruned?' · loại sớm '+fK(S_.pruned):'')+(S_.low?' · ít lệnh '+fK(S_.low):'')+(S_.err?' · lỗi '+fK(S_.err):'')+(S_.errMsg?' ('+S_.errMsg+')':'');
+ if(msg)msg.textContent=txt;if(OPT.running&&Date.now()-(OPT.stT||0)>1500){OPT.stT=Date.now();status('⚙ Tối ưu: '+fK(got)+'/'+fK(S_.total)+' · còn ~'+fmtDur(eta),'warn');if(optMainMemBad()){optStop();toast('RAM của trang sắp hết – đã dừng tối ưu để tránh treo. Giảm "Giữ trong bộ nhớ" hoặc số nến rồi chạy lại.')}}}
 function optApply(){const r=OPT.res.find(x=>x.id===OPT.sel);if(!r){toast('Chọn một dòng kết quả trước');return}const inp={};OPT.runKeys.forEach((k,i)=>inp[k]=r.v[i]);S.strat.p.inputs={...(S.strat.p.inputs||{}),...inp};saveStrat();closeDlg($('dlgOpt'));runBtSoon(0);toast('Đã áp dụng: '+Object.entries(inp).map(([k,v])=>k+'='+v).join(', '))}
+/* hoán vị không tốn RAM: idx = (a·k + b) mod total, mỗi chỉ số xuất hiện đúng 1 lần */
+function optPerm(total,rand){if(total<=1)return()=>0;const gcd=(x,y)=>{while(y){const t=x%y;x=y;y=t}return x};let a=Math.max(1,Math.floor(total*0.6180339887498949)+(rand?Math.floor(Math.random()*Math.max(1,total*0.1)):0));while(gcd(a,total)!==1)a++;const b=rand?Math.floor(Math.random()*total):0;
+ if(total<4e6)return k=>(a*k+b)%total;const A=BigInt(a),Bb=BigInt(b),T=BigInt(total);return k=>Number((A*BigInt(k)+Bb)%T)}
+/* bộ lọc trùng cho chế độ thông minh: bitset (tối đa 32 MB) thay cho Set */
+function optSeen(total){const bits=total<=268435456?total:268435456,u=new Uint8Array(Math.ceil(bits/8)),exact=total<=268435456;
+ return idx=>{let h=idx;if(!exact){const lo=idx%4294967296,hi=Math.floor(idx/4294967296);h=((Math.imul(lo,0x9E3779B1)^Math.imul(hi+0x7F4A7C15,0x85EBCA6B))>>>4)%bits}const by=h>>>3,bit=1<<(h&7);if(u[by]&bit)return true;u[by]|=bit;return false}}
 async function optRun(){if(OPT.running){optStop();toast('Đã dừng tối ưu');return}
  const plan=optPlan();if(!plan){toast(OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước không hợp lệ':'Tích chọn ít nhất 1 input để tối ưu');return}
  const total=plan.total,mode=optModeEff(total),budget=optBudget(mode,total);
+ let M;try{M=optMemPlan(optNData(),optWantW())}catch(e){toast('Không đọc được script: '+(e.message||e));return}if(M.probeErr){toast('Script lỗi khi chạy thử: '+M.probeErr);return}
  if(mode==='grid'&&total>200000&&!confirm('Quét toàn bộ '+fK(total)+' tổ hợp sẽ rất lâu. Nên dùng chế độ "Thông minh". Vẫn quét toàn bộ?'))return;
- const B=S.bars,N=optNData(),sub=B.slice(B.length-N),P=S.strat.p;
- const opt={inputs:{...(P.inputs||{})},cap:S.risk.cap,forceCap:false,props:P.props||null,from:0,to:0,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short,fast:true,pruneFrac:OPT.prune>0?OPT.prune/100:0};
- const nW=optThreads(N,budget);let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
- const keys=plan.keys,V=plan.vals,nk=keys.length,dims=V.map(a=>a.length);
- OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.runKeys=keys.slice();OPT.stat={done:0,pruned:0,err:0,low:0,total:budget,W:nW,errMsg:''};
- OPT.cfgRun={n:N,from:sub[0].t,to:sub[N-1].t,combos:total,budget,mode,W:nW,keys:OPT.params.filter(p=>p.on).map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};
+ if(M.reducedN&&!confirm('Giới hạn RAM '+OPT.ram+' GB không đủ cho '+fK(optNData())+' nến. Sẽ chỉ dùng '+fK(M.N)+' nến gần nhất. Tiếp tục?\n(Tăng "Giới hạn RAM" nếu máy còn nhiều RAM.)'))return;
+ const B=S.bars,N=M.N,off=B.length-N,nW=Math.min(M.W,Math.max(1,budget)),keys=plan.keys,nk=keys.length,dims=plan.dims;
+ const opt={...optBaseOpt(),pruneFrac:OPT.prune>0?OPT.prune/100:0};let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
+ OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.runKeys=keys.slice();OPT.stat={done:0,pruned:0,err:0,low:0,total:budget,W:nW,errMsg:'',mem:M.per*nW};
+ OPT.cfgRun={n:N,from:B[off].t,to:B[B.length-1].t,combos:total,budget,mode,W:nW,keys:OPT.params.filter(p=>p.on).map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};
  optSave();optGoUi();optTable();optProg();
  /* ---- sinh ứng viên ---- */
- const Q=[],seen=new Set();let issued=0,sent=0,got=0,exhausted=false,avgMs=0;
+ const Q=[];let issued=0,sent=0,got=0,exhausted=false,avgMs=0,gi=0;
  const decode=idx=>{const vi=new Array(nk);let r=idx;for(let q=nk-1;q>=0;q--){vi[q]=r%dims[q];r=Math.floor(r/dims[q])}return vi};
  const encode=vi=>{let r=0;for(let q=0;q<nk;q++)r=r*dims[q]+vi[q];return r};
- const cand=idx=>{const vi=decode(idx);return{id:idx,v:vi.map((x,q)=>V[q][x])}};
- const gcd=(a,b)=>{while(b){const t=a%b;a=b;b=t}return a};
- let stride=1;if(total>2&&total<9e7){stride=Math.max(1,Math.floor(total*0.6180339887))|1;while(gcd(stride,total)!==1)stride+=2}
- let gi=0;const randIdx=()=>Math.floor(Math.random()*total);
- const gridNext=()=>{if(gi>=total)return null;const idx=total<9e7?(gi*stride)%total:gi;gi++;return cand(idx)};
- const randNext=()=>{if(seen.size>=total)return null;for(let k=0;k<200;k++){const idx=randIdx();if(!seen.has(idx)){seen.add(idx);return cand(idx)}}return null};
- const useGrid=mode==='grid'||(mode==='rand'&&budget>=total*0.5);
- /* thông minh: thuật toán di truyền trên lưới giá trị */
+ const mkCand=(idx,vi)=>{vi=vi||decode(idx);return{id:idx,v:vi.map((x,q)=>optVal(plan,q,x))}};
+ const useGrid=mode==='grid'||(mode==='rand'&&budget>=total*0.5),perm=optPerm(total,mode!=='grid');
+ const permNext=()=>{if(gi>=total)return null;return mkCand(perm(gi++))};
+ const seen=mode==='smart'?optSeen(total):null;
  const elites=[];const ELM=300,genSize=Math.max(60,nW*6),pm=Math.max(0.2,1.5/nk);
  const eliteAdd=(idx,s)=>{if(!(s>-Infinity))return;let lo=0,hi=elites.length;while(lo<hi){const m=(lo+hi)>>1;if(elites[m].s>=s)lo=m+1;else hi=m}if(lo>=ELM)return;elites.splice(lo,0,{idx,s,vi:decode(idx)});if(elites.length>ELM)elites.pop()};
  const pick=()=>{let b=null;const lim=Math.min(elites.length,150);for(let k=0;k<3;k++){const c=elites[Math.floor(Math.random()*lim)];if(!b||c.s>b.s)b=c}return b.vi};
@@ -3088,13 +3120,12 @@ async function optRun(){if(OPT.running){optStop();toast('Đã dừng tối ưu')
   while(out.length<Pn&&tries<Pn*80){tries++;let vi;
    if(elites.length<6||Math.random()<0.12)vi=randVi();
    else{const a=pick(),b=pick();vi=new Array(nk);for(let q=0;q<nk;q++){vi[q]=Math.random()<0.5?a[q]:b[q];if(Math.random()<pm){if(Math.random()<0.75){const rad=Math.max(1,Math.round(dims[q]*0.05));vi[q]=Math.max(0,Math.min(dims[q]-1,vi[q]+(Math.random()<0.5?-1:1)*Math.max(1,Math.round(Math.random()*rad))))}else vi[q]=Math.floor(Math.random()*dims[q])}}}
-   const idx=encode(vi);if(seen.has(idx))continue;seen.add(idx);out.push({id:idx,v:vi.map((x,q)=>V[q][x])})}
-  if(!out.length&&seen.size<total){for(let k=0;k<5000&&out.length<Pn;k++){const idx=randIdx();if(!seen.has(idx)){seen.add(idx);out.push(cand(idx))}}}
+   const idx=encode(vi);if(seen(idx))continue;out.push(mkCand(idx,vi))}
   if(!out.length)return false;for(const c of out)Q.push(c);issued+=out.length;return true};
  const qGoal=()=>Math.max(64,nW*128);
  const fillQ=()=>{if(exhausted)return;
   if(mode==='smart'){if(!Q.length&&got===sent){if(issued>=budget||!buildGen())exhausted=true}}
-  else{while(Q.length<qGoal()&&issued<budget){const c=useGrid?gridNext():randNext();if(!c){exhausted=true;break}Q.push(c);issued++}if(issued>=budget)exhausted=true}};
+  else{while(Q.length<qGoal()&&issued<budget){const c=permNext();if(!c){exhausted=true;break}Q.push(c);issued++}if(issued>=budget)exhausted=true}};
  const finish=()=>{if(!OPT.running)return;const el_=(Date.now()-OPT.t0)/1000;OPT.rate=got/Math.max(.001,el_);OPT.rateN=N;OPT.rateW=nW;optTrim(true);optStop();optSave();optTable();optProg();
   status('⚙ Tối ưu xong: '+fK(got)+' tổ hợp trong '+fmtDur(el_)+(OPT.res.length?'':' – không có kết quả hợp lệ'));toast('Tối ưu xong: '+fK(got)+' tổ hợp · '+fmtDur(el_)+(OPT.res.length?' · mở lại bảng Tối ưu để xem':''))};
  const bsNow=()=>Math.max(1,Math.min(64,Math.round(400/Math.max(1,avgMs||2000)),Math.ceil(Q.length/nW)));
@@ -3107,23 +3138,25 @@ async function optRun(){if(OPT.running){optStop();toast('Đã dừng tối ưu')
    if(m.n<OPT.minTr){S_.low++;continue}
    const row=optMkRow(x);OPT.res.push(row);if(mode==='smart')eliteAdd(x.id,optRowScore(row))}
   optTrim(false);optProg();optTableSoon()};
- const src6=(()=>{const mk=k=>{const a=new Float64Array(N);for(let i=0;i<N;i++)a[i]=sub[i][k];return a};return{t:mk('t'),o:mk('o'),h:mk('h'),l:mk('l'),c:mk('c'),v:mk('v')}})();
- let readyN=0;
- for(let w=0;w<nW;w++){const wk=new Worker(url),W={w:wk,inflight:0,ready:false};OPT.workers.push(W);
-  const arr=w===nW-1?src6:{t:src6.t.slice(),o:src6.o.slice(),h:src6.h.slice(),l:src6.l.slice(),c:src6.c.slice(),v:src6.v.slice()};
+ /* ---- khởi động từng luồng một (mỗi luồng 1 bản dữ liệu riêng; tránh nhân bản đồng loạt gây tràn RAM) ---- */
+ let src=optColsOf(B,off,N),bootN=0;
+ const bootOne=()=>{if(!OPT.running)return;if(bootN>=nW){src=null;return}const idx=bootN++,wk=new Worker(url),W={w:wk,inflight:0,ready:false};OPT.workers.push(W);
+  const last=idx===nW-1,arr=last?src:{t:src.t.slice(),o:src.o.slice(),h:src.h.slice(),l:src.l.slice(),c:src.c.slice(),v:src.v.slice()};
   wk.onmessage=ev=>{const d=ev.data;
-   if(d.type==='ready'){W.ready=true;readyN++;pump()}
+   if(d.type==='ready'){W.ready=true;pump();OPT.bootT=setTimeout(bootOne,0)}
    else if(d.type==='res'){W.inflight--;onRes(d.arr);pump()}
    else if(d.type==='err'){optStop();toast('Lỗi Pine: '+d.msg)}};
   wk.onerror=e=>{e.preventDefault&&e.preventDefault();optStop();toast('Lỗi worker: '+(e.message||'không rõ'))};
-  wk.postMessage({type:'init',n:N,code:P.code,opt,keys,...arr},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer])}
- setTimeout(()=>URL.revokeObjectURL(url),600000)}
+  wk.postMessage({type:'init',n:N,code:S.strat.p.code,opt,keys,t:arr.t,o:arr.o,h:arr.h,l:arr.l,c:arr.c,v:arr.v},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer]);
+  if(last)src=null};
+ bootOne();
+ setTimeout(()=>URL.revokeObjectURL(url),900000)}
 function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất');return}const{sheet,C,tcs}=RP;optTrim(true);let rows=OPT.res.slice();const k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=optCellVal(a,k),vb=optCellVal(b,k);return((va??-1e18)-(vb??-1e18))*d});const XCAP=200000,totRows=rows.length;if(rows.length>XCAP)rows=rows.slice(0,XCAP);
  const pk=OPT.runKeys,hdr=['Rank',...pk,'Net profit USD','Net %','Profit factor','Win rate %','Trades','Max drawdown %','Net / Max DD','Stopped by'],sh=sheet('Optimization',{widths:[8,...pk.map(()=>14),16,11,13,12,10,15,13,16],freeze:'A2',rowH:{1:34}});
  sh.rows[0]=hdr.map(x=>C(x,'th'));rows.forEach((r,i)=>{const b=i%2===0?0:1;sh.rows.push([C(i+1,tcs('int','center',b)),...r.v.map(x=>C(x,tcs('gen','center',b))),C(+r.net.toFixed(2),tcs('n2neg','right',b)),C(+r.netPct.toFixed(2),tcs('n2neg','right',b)),C(r.pf>=999?999:+r.pf.toFixed(3),tcs('n3','right',b)),C(+r.wr.toFixed(2),tcs('n2','right',b)),C(r.n,tcs('int','right',b)),C(+r.mdd.toFixed(2),tcs('n2','right',b)),C(r.nd>=1e8?'∞':+r.nd.toFixed(2),tcs('n2neg','right',b)),C(r.halt||'',tcs('gen','center',b))])});
  sh.filter='A1:'+RP.colL(hdr.length-1)+(rows.length+1);sh.tab='FF2962FF';
  const st=sheet('Settings',{widths:[34,64]});const cr=OPT.cfgRun||{},R=st.rows,S_=OPT.stat||{};R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
- add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('Ranking',OPT.rank);add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);
+ add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('RAM limit (GB)',OPT.ram);add('Ranking',OPT.rank);add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);
  const bi=S.strat.p.inputs||{};for(const x of S.pineMeta.inputs)if(!(pk.includes(x.key)))add('Fixed '+x.key,bi[x.key]!==undefined?bi[x.key]:x.def);
  const d0=new Date();dlBlob(RP.toXlsx([sh,st]),'Optimization_'+(stratTitle()||'strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_')+'_'+d0.getFullYear()+pad2(d0.getMonth()+1)+pad2(d0.getDate())+'.xlsx');toast(totRows>rows.length?'Đã xuất '+fK(rows.length)+' dòng tốt nhất / '+fK(totRows)+' kết quả (giới hạn file Excel)':'Đã xuất '+fK(rows.length)+' kết quả ra Excel')}
 $('optGo').addEventListener('click',optRun);$('optX').addEventListener('click',optXlsx);
