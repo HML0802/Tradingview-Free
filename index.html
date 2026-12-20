@@ -278,6 +278,8 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stro
 .chart{background:var(--bg);grid-template-rows:minmax(0,1fr) auto auto 26px}
 #btnAuto{position:absolute;right:8px;bottom:30px;z-index:5;width:26px;height:22px;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:11px;font-weight:700;padding:0;display:grid;place-items:center}
 #btnAuto:hover{color:var(--text);background:var(--hover)}#btnAuto.on{color:var(--accent);border-color:var(--accent)}
+#btnAuto.lk{width:40px;display:flex;align-items:center;justify-content:center;gap:2px;background:rgba(41,98,255,.14)}
+.cwrap.sb-hover #btnAuto.lk{opacity:1}
 .cwrap.sb-hover #btnAuto{opacity:0;transition:opacity .15s}.cwrap.sb-hover:hover #btnAuto{opacity:1}.cwrap.sb-never #btnAuto{display:none}
 #dbar{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 6px;box-shadow:var(--sh)}
 #dbar[hidden]{display:none}
@@ -502,7 +504,7 @@ dialog input[type=range]{accent-color:var(--okbg)}
   <button type="button" id="btnRedoT" class="tbtn ico" title="Làm lại hình vẽ (Ctrl+Y)" aria-label="Redo"><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
   <div class="grow"></div>
   <span class="badge"><span id="dot" class="dot"></span><span id="badge">ĐANG KẾT NỐI</span></span>
-  <button type="button" id="btnCfg" class="tbtn ico" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7.5 4.300v8.400L12 20l-7.5-4.300V7.300z"/><circle cx="12" cy="11.5" r="2.5"/></svg></button>
+  <button type="button" id="btnCfg" class="tbtn ico" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button type="button" id="btnSnap" class="tbtn ico" title="Chụp ảnh biểu đồ (PNG)" aria-label="Snapshot"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button type="button" id="btnTheme" class="tbtn ico" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">◐</button>
   <button type="button" id="btnSide" class="tbtn ico on" title="Ẩn / hiện bảng bên phải" aria-label="Ẩn / hiện bảng bên phải"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M15 5v14"/></svg></button>
@@ -512,7 +514,7 @@ dialog input[type=range]{accent-color:var(--okbg)}
   <nav class="tools" aria-label="Công cụ vẽ"></nav>
   <section class="chart">
     <div class="cwrap" id="cwrap"><canvas id="cv" aria-label="Biểu đồ giá và chỉ báo"></canvas><div id="legends"></div>
-      <button type="button" id="btnAuto" class="on" title="Tự động co giãn trục giá (nhấp đúp vào trục giá cũng được)" aria-label="Tự động co giãn trục giá">A</button>
+      <button type="button" id="btnAuto" class="on" title="Tự động co giãn trục giá. Nhấp (hoặc nhấp đúp vào trục giá) để khóa tỉ lệ" aria-label="Tự động co giãn / khóa tỉ lệ giá">A</button>
       <div id="dbar" hidden><input type="color" id="dbCol" title="Màu" aria-label="Màu"><select id="dbW" title="Độ dày" aria-label="Độ dày"><option value="1">1px</option><option value="1.5">1.5px</option><option value="2.5">2.5px</option><option value="4">4px</option></select><button type="button" id="dbDel" title="Xóa hình vẽ này" aria-label="Xóa hình vẽ này"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>
       <div class="rpbar" id="rpbar" hidden><button type="button" id="rpPick" title="Chọn lại nến bắt đầu"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l12 14M18 5L6 19"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>Chọn nến</button><span class="rs"></span><button type="button" id="rpPlay">Play</button><button type="button" id="rpStepB" title="Tiến 1 nến (→)"><svg class="i" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM17 5v14"/></svg>Bước</button><select id="rpSpeed" title="Tốc độ"><option value="3000">0.3×</option><option value="1000" selected>1×</option><option value="500">2×</option><option value="250">4×</option><option value="100">10×</option></select><span class="lbl" id="rpTime"></span><span class="rs"></span><button type="button" id="rpExit" title="Thoát Replay">✕ Thoát</button></div>
       <div class="rphint" id="rphint" hidden></div></div>
@@ -2458,7 +2460,7 @@ const CFG_DEF={up:null,dn:null,bodyOn:true,upBody:null,dnBody:null,borderOn:true
  stTitle:true,stTitleMode:'name',stOhlc:true,stChg:true,stVol:false,stDay:false,indTitles:true,indInputs:true,indVals:true,stBg:false,stBgA:50,
  scaleBtn:'hover',countdown:false,symLbl:'vl',prevDay:'hidden',hiLo:'hidden',dow:true,dateFmt:'dmy',h12:false,
  bg:null,gridV:true,gridH:true,gridCol:null,crossCol:null,wm:'none',wmCol:null,txtCol:null,txtSz:11,lineCol:null,mTop:10,mBot:8,mRight:8,
- showTrades:true,showTradeLines:true,showOrders:true,
+ showTrades:true,showTradeLines:true,showOrders:true,dblScale:'lock',
  alLines:true,alCol:'#ff9800',alActive:true,alVol:50,alHide:true,session:false,sessCol:'#2962ff'};
 let CFG=Object.assign({},CFG_DEF,LS.get('xt4_cfg',{}));
 function saveCfg(){LS.set('xt4_cfg',CFG)}
@@ -2506,7 +2508,7 @@ function drawMain(c,p,g,a,b){
  for(const it of ovs){const r=S.res[it.u]||{};for(const o of IND[it.id].out){const arr=r[o.k];if(!arr)continue;for(let i=a;i<=b;i++){const v=arr[i];if(ok(v)){if(v<lo)lo=v;if(v>hi)hi=v}}}}
  for(const q of pov)for(let i=a;i<=b;i++){const v=q.vals[i];if(ok(v)){if(v<lo)lo=v;if(v>hi)hi=v}}
  if(!Number.isFinite(lo)){lo=B[n-1].l;hi=B[n-1].h}if(hi-lo<1e-9){const e=Math.abs(hi)*0.001||1;hi+=e;lo-=e}
- const rg=hi-lo;lo-=rg*CFG.mBot/100;hi+=rg*CFG.mTop/100;if(S.pm){lo=S.pm.lo;hi=S.pm.hi}p.lo=lo;p.hi=hi;
+ const rg=hi-lo;lo-=rg*CFG.mBot/100;hi+=rg*CFG.mTop/100;if(S.pm&&!S.lockPm){lo=S.pm.lo;hi=S.pm.hi}p.lo=lo;p.hi=hi;
  const top=p.y+6,ph=p.h-12,y=v=>top+(hi-v)/(hi-lo)*ph;p.y2v=yy=>hi-(yy-top)/ph*(hi-lo);p.v2y=y;
  const st=niceStep(hi-lo,ph/55);
  if(CFG.gridH){c.strokeStyle=C.gridH;c.lineWidth=1;c.beginPath();for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){const yy=Math.round(y(v))+.5;c.moveTo(0,yy);c.lineTo(g.pw,yy)}c.stroke()}
@@ -2671,7 +2673,7 @@ function startTool(x,y){const g=S.geo,m=mainP(),T=S.tool;if(!m)return;if(S.drawH
  else if(T==='zoom')S.draft={type:'zoom',x1:x,y1:y,x2:x,y2:y,sx:x,sy:y};
  schedule()}
 function applyZoom(d){const g=S.geo,m=mainP();if(!g||!m)return;const xa=Math.min(d.x1,d.x2),xb=Math.max(d.x1,d.x2),ya=Math.min(d.y1,d.y2),yb=Math.max(d.y1,d.y2);if(xb-xa<12||yb-ya<12)return;
- const i1=g.idx(xa),i2=g.idx(xb),hi=m.y2v(ya),lo=m.y2v(yb);S.spacing=Math.max(.4,Math.min(60,g.pw/Math.max(2,i2-i1+1)));S.right=i2;clampView();S.pm={lo,hi}}
+ const i1=g.idx(xa),i2=g.idx(xb),hi=m.y2v(ya),lo=m.y2v(yb);S.spacing=Math.max(.4,Math.min(60,g.pw/Math.max(2,i2-i1+1)));S.right=i2;clampView();if(!S.lockPm)S.pm={lo,hi}}
 function durTxt(ms){const a=Math.abs(ms)/6e4;return a<60?Math.round(a)+' phút':a<1440?(a/60).toFixed(1)+' giờ':(a/1440).toFixed(1)+' ngày'}
 function handleDot(c,x,y){c.save();c.setLineDash([]);c.fillStyle=S.col.bg;c.strokeStyle='#2962ff';c.lineWidth=2;c.beginPath();c.arc(x,y,4.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 function drawDrawings(c,p,g,y){const C=S.col,X=t=>g.x(tToIdx(t)),F0=c.font;
@@ -2703,8 +2705,11 @@ function drawDrawings(c,p,g,y){const C=S.col,X=t=>g.x(tToIdx(t)),F0=c.font;
   c.fillStyle=col;c.fillRect(bx,by,bw,38);c.fillStyle='#fff';c.fillText(L1,bx+8,by+12);c.fillText(L2,bx+8,by+27);c.font=F0}
  if(S.draft&&S.draft.type==='zoom'){const d=S.draft,xl=Math.min(d.x1,d.x2),yt=Math.min(d.y1,d.y2);c.fillStyle='rgba(41,98,255,.12)';c.fillRect(xl,yt,Math.abs(d.x2-d.x1),Math.abs(d.y2-d.y1));c.strokeStyle='#2962ff';c.lineWidth=1;c.setLineDash([5,4]);c.strokeRect(xl+.5,yt+.5,Math.abs(d.x2-d.x1),Math.abs(d.y2-d.y1));c.setLineDash([])}
  c.setLineDash([]);c.textAlign='left';c.textBaseline='middle'}
-function updAuto(){const b=$('btnAuto');if(b)b.classList.toggle('on',!S.pm)}
-function scalePrice(m,f){const mid=(m.hi+m.lo)/2,half=(m.hi-m.lo)/2*f;S.pm={lo:mid-half,hi:mid+half};schedule()}
+const LOCKSVG='<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+function updAuto(){const b=$('btnAuto');if(!b)return;const lk=!!S.lockPm;b.classList.toggle('on',!S.pm||lk);b.classList.toggle('lk',lk);if(b.dataset.lk!==String(lk)){b.dataset.lk=String(lk);b.innerHTML=lk?'A'+LOCKSVG:'A';b.title=lk?'Tỉ lệ giá đang KHÓA (tự động co giãn). Nhấp để mở khóa':'Tự động co giãn trục giá. Nhấp (hoặc nhấp đúp vào trục giá) để khóa tỉ lệ'}}
+function setLockPm(on,silent){S.lockPm=!!on;LS.set('xt4_plock',S.lockPm);if(S.lockPm)S.pm=null;updAuto();schedule();if(!silent)toast(S.lockPm?'Đã KHÓA tỉ lệ giá (tự động co giãn). Nhấp đúp vào trục giá lần nữa để mở khóa':'Đã MỞ KHÓA tỉ lệ giá – có thể kéo/co giãn tự do')}
+function priceDbl(){if(S.lockPm){setLockPm(false);return}S.pm=null;if(CFG.dblScale==='lock')setLockPm(true);else{updAuto();schedule();toast('Đã đặt tỉ lệ giá về tự động (không khóa)')}}
+function scalePrice(m,f){if(S.lockPm)return;const mid=(m.hi+m.lo)/2,half=(m.hi-m.lo)/2*f;S.pm={lo:mid-half,hi:mid+half};schedule()}
 /* ================= chuột / cảm ứng ================= */
 function paneAt(y){return S.panes.find(p=>y>=p.y&&y<p.y+p.h)||null}
 function updCursor(x,y){if(drag)return;const g=S.geo,m=mainP();let cur=S.tool==='cross'?'crosshair':'cell';
@@ -2719,7 +2724,7 @@ cv.addEventListener('pointerdown',e=>{if(e.button>0)return;closeCtx();cv.setPoin
  const g=S.geo,m=mainP();
  if(S.draft&&S.draft.stage===2){stage2(x,y);const d=S.draft;S.draft=null;delete d.stage;delete d.sx;delete d.sy;addDraw(d);return}
  if(S.rp&&S.rp.pick&&g&&x<g.pw&&y<cv.clientHeight-TA){rpStart(Math.max(0,Math.min(S.bars.length-1,Math.round(g.idx(x)))));return}
- if(g&&m){if(x>g.pw&&y>=m.y&&y<m.y+m.h){drag={mode:'ps',y0:e.clientY,lo:m.lo,hi:m.hi};cv.style.cursor='ns-resize';return}
+ if(g&&m){if(x>g.pw&&y>=m.y&&y<m.y+m.h){if(S.lockPm){drag={mode:'pl',y0:e.clientY,told:false};return}drag={mode:'ps',y0:e.clientY,lo:m.lo,hi:m.hi};cv.style.cursor='ns-resize';return}
   if(y>=cv.clientHeight-TA){drag={mode:'ts',x0:e.clientX,sp:S.spacing};cv.style.cursor='ew-resize';return}}
  const pane=paneAt(y),inMain=!!(m&&pane===m&&g&&x<g.pw);
  if(S.tool!=='cross'&&inMain){startTool(x,y);return}
@@ -2740,11 +2745,12 @@ cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect(),x=e.cli
   else{const sp=snapPt(cx,cy);d.t2=sp.t;d.p2=sp.p;if(d.type==='fibx'){d.t3=sp.t;d.p3=sp.p}}
   schedule();return}
  if(drag){
-  if(drag.mode==='ps'){const f=Math.exp((e.clientY-drag.y0)*0.006),mid=(drag.hi+drag.lo)/2,half=(drag.hi-drag.lo)/2*f;S.pm={lo:mid-half,hi:mid+half};schedule();return}
+  if(drag.mode==='pl'){if(!drag.told&&Math.abs(e.clientY-drag.y0)>6){drag.told=true;toast('Tỉ lệ giá đang khóa – nhấp đúp vào trục giá để mở khóa')}return}
+if(drag.mode==='ps'){const f=Math.exp((e.clientY-drag.y0)*0.006),mid=(drag.hi+drag.lo)/2,half=(drag.hi-drag.lo)/2*f;S.pm={lo:mid-half,hi:mid+half};schedule();return}
   if(drag.mode==='ts'){S.spacing=Math.max(.4,Math.min(60,drag.sp*Math.exp((e.clientX-drag.x0)*0.006)));clampView();schedule();return}
   if(drag.mode==='mv'&&m){const di=(x-drag.x0)/S.spacing,dp=m.y2v(y)-m.y2v(drag.y0);if(Math.hypot(x-drag.x0,y-drag.y0)>2)drag.moved=true;applyMove(drag.d,drag.o,di,dp);schedule();return}
   if(drag.mode==='pan'){const dx=e.clientX-drag.x,dy=e.clientY-drag.y0;if(Math.abs(dx)>3||Math.abs(dy)>3)drag.moved=true;S.right=drag.right-dx/S.spacing;clampView();
-   if(drag.inMain&&drag.lo!=null){if(!drag.vm&&Math.abs(dy)>9)drag.vm=true;if(drag.vm){const k=(drag.hi-drag.lo)/drag.ph*dy;S.pm={lo:drag.lo+k,hi:drag.hi+k}}}}}
+   if(drag.inMain&&drag.lo!=null&&!S.lockPm){if(!drag.vm&&Math.abs(dy)>9)drag.vm=true;if(drag.vm){const k=(drag.hi-drag.lo)/drag.ph*dy;S.pm={lo:drag.lo+k,hi:drag.hi+k}}}}}
  if(e.pointerType==='mouse'||!drag||!drag.moved)setHover(x,y);else{S.hover=null;S.hoverIdx=null;schedule()}});
 function pup(e){ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  if(S.draft&&S.draft.stage!==2){const d=S.draft;
@@ -2761,12 +2767,12 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientR
  if(g&&m&&px>g.pw&&py>=m.y&&py<m.y+m.h){scalePrice(m,Math.exp(e.deltaY*0.0015));return}
  const x=Math.min(px,g?g.pw:r.width-AX);if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){S.right+=e.deltaX/S.spacing;clampView();schedule()}else zoomAt(x,S.spacing*Math.exp(-e.deltaY*0.0015))},{passive:false});
 cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,m=mainP(),g=S.geo;
- if(g&&m){if(x>g.pw&&y>=m.y&&y<m.y+m.h){S.pm=null;schedule();return}if(y>=cv.clientHeight-TA){resetView();return}
+ if(g&&m){if(x>g.pw&&y>=m.y&&y<m.y+m.h){priceDbl();return}if(y>=cv.clientHeight-TA){resetView();return}
   if(!S.drawHide){const hl=S.drawings.find(d=>d.type==='h'&&Math.abs(m.v2y(d.p)-y)<7);if(hl){const last=S.bars[S.bars.length-1].c;addAlert(hl.p>last?'up':'dn',hl.p);return}}}
  resetView()});
 /* ================= MENU CHUỘT PHẢI (giống TradingView) ================= */
 function closeCtx(){document.querySelectorAll('.ctx').forEach(x=>x.remove())}
-const CI={reset:SVGI('<path d="M5 12a7 7 0 107-7M5 12V6M5 12h6"/>'),alert:SVGI('<circle cx="12" cy="13" r="6.500"/><path d="M12 10v3.500l2 1.500M5 6.500l3-2.500M19 6.500l-3-2.500M18.500 17v4M16.500 19h4"/>'),up:SVGI('<path d="M7 14l5-5 5 5"/>'),dn:SVGI('<path d="M7 10l5 5 5-5"/>'),ord:SVGI('<path d="M4 18l4-6 4 3 5-8 3 3"/><rect x="3" y="3" width="6" height="6" rx="1" stroke="none"/><path d="M19 16v5M16.500 18.500h5"/>'),set:SVGI('<path d="M12 3l7.500 4.300v8.400L12 20l-7.500-4.300V7.300z"/><circle cx="12" cy="11.500" r="2.500"/>')};
+const CI={reset:SVGI('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),alert:SVGI('<circle cx="12" cy="13" r="6.500"/><path d="M12 10v3.500l2 1.500M5 6.500l3-2.500M19 6.500l-3-2.500M18.500 17v4M16.500 19h4"/>'),up:SVGI('<path d="M7 14l5-5 5 5"/>'),dn:SVGI('<path d="M7 10l5 5 5-5"/>'),ord:SVGI('<path d="M4 18l4-6 4 3 5-8 3 3"/><rect x="3" y="3" width="6" height="6" rx="1" stroke="none"/><path d="M19 16v5M16.500 18.500h5"/>'),set:SVGI('<path d="M12 3l7.500 4.300v8.400L12 20l-7.500-4.300V7.300z"/><circle cx="12" cy="11.500" r="2.500"/>')};
 function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('Đã sao chép '+t),()=>fb())}catch{fb()}function fb(){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{document.execCommand('copy');toast('Đã sao chép '+t)}catch{}a.remove()}}
 function showGen(title,node,wide){$('genTitle').textContent=title;const b=$('genBody');b.replaceChildren(node);openDlg($('dlgGen'))}
 function tableView(){const B=S.bars,t=E2('table','mt'),hr=E2('tr');for(const x of['Time','Open','High','Low','Close','Volume','Change %'])hr.append(E2('th',null,x));const th=E2('thead');th.append(hr);t.append(th);const tb=E2('tbody');const N=Math.min(B.length,1500);
@@ -2812,7 +2818,7 @@ function bindToolbar(){
    case'tbFav':S.favOnly=!S.favOnly;updTb();break;
    case'btnClear':if(delSel())break;if(S.lockDraw){toast('Hình vẽ đang bị khóa');break}if(S.drawings.length&&confirm('Xóa tất cả hình vẽ của '+sym().short+'?')){S.drawings=[];saveDraw();selectDraw(null)}break}})}
 tg('btnUndoT',undoDraw);tg('btnRedoT',redoDraw);tg('btnFit',resetView);tg('btnOlder',()=>loadOlder(sym().src==='td'?5000:10000));
-tg('btnAuto',()=>{S.pm=null;schedule()});tg('dbDel',delSel);
+tg('btnAuto',priceDbl);tg('dbDel',delSel);
 $('dbCol').addEventListener('input',e=>{const d=S.drawings.find(x=>x.id===S.sel);if(d){d.col=e.target.value;saveDraw();schedule()}});
 $('dbW').addEventListener('change',e=>{const d=S.drawings.find(x=>x.id===S.sel);if(d){d.lw=Number(e.target.value)||1.5;saveDraw();schedule()}});
 document.addEventListener('keydown',e=>{const inp=e.target.closest('input,select,textarea,dialog');
@@ -2853,7 +2859,7 @@ function stgPanel(tab,D){const P=[];
  else if(tab==='stl'){P.push(sH('INSTRUMENT'),sCK(D,'Logo','logo',{dis:true}),sCK(D,'Title','stTitle',{ctl:[(()=>{const s=el('select');for(const[v,t]of[['name','Name'],['desc','Description'],['ticker','Ticker']]){const o=el('option');o.value=v;o.textContent=t;s.append(o)}s.value=D.stTitleMode;s.addEventListener('change',()=>D.stTitleMode=s.value);return s})()]}),
   sCK(D,'Chart values','stOhlc'),sCK(D,'Bar change values','stChg'),sCK(D,'Volume','stVol'),sCK(D,'Last day change values','stDay'),sCK(D,'Buy/sell buttons','bsb',{dis:true}),sHint('Displays buy and sell buttons directly on the chart (cần kết nối broker – chưa hỗ trợ).'),
   sH('INDICATORS'),sCK(D,'Titles','indTitles'),sCK(D,'Inputs','indInputs',{ind:true}),sCK(D,'Values','indVals'),sCK(D,'Background','stBg',{ctl:[(()=>{const i=el('input');i.type='range';i.min=0;i.max=100;i.value=D.stBgA;i.style.width='150px';i.addEventListener('input',()=>D.stBgA=Number(i.value));return i})()]}))}
- else if(tab==='scl'){P.push(sH('PRICE SCALE'),sSEL(D,'Currency and Unit','cu',[['v','Always visible']],{dis:true}),sSEL(D,'Scale modes (A and L)','scaleBtn',[['always','Always visible'],['hover','Visible on mouse over'],['never','Hidden']]),sSEL(D,'Scales placement','sp',[['auto','Auto']],{dis:true}),
+ else if(tab==='scl'){P.push(sH('PRICE SCALE'),sSEL(D,'Currency and Unit','cu',[['v','Always visible']],{dis:true}),sSEL(D,'Scale modes (A and L)','scaleBtn',[['always','Always visible'],['hover','Visible on mouse over'],['never','Hidden']]),sCK(D,'Lock price scale (auto-fit, no vertical drag)','lockPm'),sSEL(D,'Double-click on price scale','dblScale',[['lock','Lock scale (default)'],['auto','Auto only, do not lock']]),sSEL(D,'Scales placement','sp',[['auto','Auto']],{dis:true}),
   sH('PRICE LABELS & LINES'),sCK(D,'No overlapping labels','noo',{dis:true}),sCK(D,'Countdown to bar close','countdown'),
   sSEL(D,'Symbol','symLbl',[['vl','Value, line'],['v','Value'],['none','Hidden']]),sSEL(D,'Previous day close','prevDay',[['hidden','Hidden'],['line','Line']]),sSEL(D,'Indicators and financials','inf',[['v','Value']],{dis:true}),sSEL(D,'High and low','hiLo',[['hidden','Hidden'],['line','Line']]),sSEL(D,'Bid and ask','ba',[['h','Hidden']],{dis:true}),
   sH('TIME SCALE'),sCK(D,'Day of week on labels','dow'),sSEL(D,'Date format','dateFmt',[['dmy','Mon 29/09/97'],['ymd','Mon 97-09-29'],['mdy','Mon 09/29/97'],['mon',"Mon 29 Th9 '97"]]),sSEL(D,'Time hours format','h12',[['false','24-hours'],['true','12-hours']],{get:v=>String(!!v),set:v=>v==='true'}))}
@@ -2868,8 +2874,8 @@ function stgPanel(tab,D){const P=[];
 function renderSettings(){const nav=$('stgNav'),pn=$('stgPn');nav.replaceChildren();pn.replaceChildren();
  for(const[id,lab,p]of STG_TABS){const b=el('button',id===SG.tab?'on':'',SVGI(p)+'<span>'+lab+'</span>');b.type='button';b.addEventListener('click',()=>{SG.tab=id;renderSettings()});nav.append(b)}
  for(const n of stgPanel(SG.tab,SG.D))pn.append(n)}
-function openSettings(tab){if(!S.col)readCss();SG={tab:tab||'sym',D:{...CFG}};renderSettings();openDlg($('dlgSettings'))}
-$('stgOk').addEventListener('click',()=>{const mr=CFG.mRight;CFG={...CFG_DEF,...SG.D};saveCfg();closeDlg($('dlgSettings'));applyCfg();if(CFG.mRight!==mr)resetView();toast('Đã áp dụng Settings')});
+function openSettings(tab){if(!S.col)readCss();SG={tab:tab||'sym',D:{...CFG,lockPm:!!S.lockPm}};renderSettings();openDlg($('dlgSettings'))}
+$('stgOk').addEventListener('click',()=>{const mr=CFG.mRight;const{lockPm:lkv,...cfgNew}=SG.D;CFG={...CFG_DEF,...cfgNew};if(!!lkv!==!!S.lockPm)setLockPm(lkv,true);saveCfg();closeDlg($('dlgSettings'));applyCfg();if(CFG.mRight!==mr)resetView();toast('Đã áp dụng Settings')});
 $('stgTpl').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect(),items=[{l:'Reset settings',f:()=>{SG.D={...CFG_DEF};renderSettings()}},{l:'Save as…',f:()=>{const n=prompt('Tên template','Template '+(tplList().length+1));if(!n)return;const L=tplList().filter(x=>x.name!==n);L.push({name:n,cfg:{...SG.D},inds:S.inds.map(({id,p,c,on})=>({id,p,c,on}))});LS.set('xt4_tpls',L);toast('Đã lưu template "'+n+'"')}}];const tl=tplList();if(tl.length){items.push('-');for(const t of tl)items.push({l:t.name,f:()=>{SG.D={...CFG_DEF,...t.cfg};renderSettings()}})}showMnu(r.left,r.top-items.length*38-12,items)});
 tg('btnCfg',()=>openSettings());
 /* ================= HỘP THOẠI THUỘC TÍNH CHIẾN LƯỢC (Inputs / Properties / Style / Visibility) ================= */
@@ -2960,11 +2966,25 @@ tg('btnFtMl',()=>applyMaxLoss(Number($('ftMax').value)||0,Number($('ftDaily').va
 tg('btnMlOff',()=>applyMaxLoss(0,0));
 /* ================= TỐI ƯU THÔNG SỐ ================= */
 const OPT={params:[],res:[],sort:{k:'net',dir:-1},running:false,workers:[],sel:null,useN:'100000',rank:'net'};
-function optWorkerSrc(){return'self.PINE_MAX_MS=1200000;\n'+document.getElementById('pineSrc').textContent+'\n;(function(){var bars=null,ast=null,base=null;self.onmessage=function(ev){var d=ev.data;if(d.type==="init"){var n=d.n;bars=new Array(n);for(var i=0;i<n;i++)bars[i]={t:d.t[i],o:d.o[i],h:d.h[i],l:d.l[i],c:d.c[i],v:d.v[i]};try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:"err",msg:String(e.message||e)});return}base=d.opt;self.postMessage({type:"ready"});return}if(d.type==="run"){for(var k=0;k<d.combos.length;k++){var cb=d.combos[k];var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,cb.inputs)});var m=null;try{var r=PINE.run(ast,bars,opt);var T=r.trades,w=0,gp=0,gl=0;for(var j=0;j<T.length;j++){var p=T[j].pnl;if(p>0){w++;gp+=p}else gl-=p}m={net:r.end-r.cap,cap:r.cap,pf:gl>0?gp/gl:(gp>0?999:0),wr:T.length?w/T.length*100:0,n:T.length,mdd:r.mdd,halt:r.halt?r.halt.why:""}}catch(e){m={err:String(e.message||e)}}self.postMessage({type:"res",id:cb.id,m:m})}self.postMessage({type:"done"})}}})();'}
+function optWorkerMain(){
+ var bars=null,ast=null,base=null;
+ self.onmessage=function(ev){var d=ev.data;
+  if(d.type==='init'){var n=d.n;bars=new Array(n);for(var i=0;i<n;i++)bars[i]={t:d.t[i],o:d.o[i],h:d.h[i],l:d.l[i],c:d.c[i],v:d.v[i]};try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;self.postMessage({type:'ready'});return}
+  if(d.type==='run'){var P=d.plan,K=P.keys,V=P.vals,nk=K.length,out=[],last=Date.now();
+   for(var idx=d.start;idx<P.total;idx+=d.step){var r0=idx,v=new Array(nk),inp={},q;
+    for(q=nk-1;q>=0;q--){var L=V[q].length;v[q]=V[q][r0%L];r0=Math.floor(r0/L)}
+    for(q=0;q<nk;q++)inp[K[q]]=v[q];
+    var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,inp)}),m=null;
+    try{var r=PINE.run(ast,bars,opt),T=r.trades,w=0,gp=0,gl=0;for(var j=0;j<T.length;j++){var p=T[j].pnl;if(p>0){w++;gp+=p}else gl-=p}
+     m={net:r.end-r.cap,cap:r.cap,pf:gl>0?gp/gl:(gp>0?999:0),wr:T.length?w/T.length*100:0,n:T.length,mdd:r.mdd,halt:r.halt?r.halt.why:''}}catch(e){m={err:String(e.message||e)}}
+    out.push({id:idx,v:v,m:m});
+    if(out.length>=40||Date.now()-last>250){self.postMessage({type:'res',arr:out});out=[];last=Date.now()}}
+   if(out.length)self.postMessage({type:'res',arr:out});self.postMessage({type:'done'})}}}
+function optWorkerSrc(){return'self.PINE_MAX_MS=1200000;\n'+document.getElementById('pineSrc').textContent+'\n;('+optWorkerMain.toString()+')();'}
 function optParamsInit(){const M=S.pineMeta,cur=(S.strat&&S.strat.p.inputs)||{};OPT.params=((M&&M.inputs)||[]).filter(x=>x.type==='int'||x.type==='float').map(x=>{const v=cur[x.key]!==undefined?Number(cur[x.key]):Number(x.def),int=x.type==='int',stp=Number.isFinite(x.step)&&x.step>0?x.step:(int?Math.max(1,Math.round(Math.abs(v)/10)):+(Math.abs(v)/10||.1).toPrecision(1));
   return{key:x.key,on:false,int,from:int?Math.max(Number.isFinite(x.min)?x.min:-1e9,Math.round(v-stp*2)):+(v-stp*2).toFixed(6),to:int?Math.round(v+stp*2):+(v+stp*2).toFixed(6),step:stp,cur:v}})}
 function optCount(){let n=1;for(const p of OPT.params)if(p.on){const k=p.step>0&&p.to>=p.from?Math.floor((p.to-p.from)/p.step+1e-9)+1:0;n*=Math.max(0,k)}return OPT.params.some(p=>p.on)?n:0}
-function optCombos(){let combos=[{}];for(const p of OPT.params.filter(p=>p.on)){const vals=[];for(let v=p.from;v<=p.to+1e-9&&vals.length<500;v+=p.step)vals.push(p.int?Math.round(v):+v.toFixed(8));const nx=[];for(const c of combos)for(const v of vals)nx.push({...c,[p.key]:v});combos=nx;if(combos.length>5000)break}return combos.map((c,i)=>({id:i,inputs:c}))}
+function optPlan(){const keys=[],vals=[];for(const p of OPT.params.filter(p=>p.on)){const k=Math.floor((p.to-p.from)/p.step+1e-9)+1;if(!(k>=1)||k>2e6)return null;const a=new Array(k);for(let j=0;j<k;j++)a[j]=p.int?Math.round(p.from+j*p.step):+(p.from+j*p.step).toFixed(8);keys.push(p.key);vals.push(a)}let total=1;for(const a of vals)total*=a.length;return{keys,vals,total}}
 function openOpt(){if(!isPine()||!S.pineMeta){toast('Tối ưu chỉ hỗ trợ chiến lược Pine Script đang chạy trên biểu đồ');return}if(!OPT.params.length||OPT.stratKey!==stratKey()){OPT.stratKey=stratKey();optParamsInit();OPT.res=[]}if(!S.bars.length)return;renderOpt();openDlg($('dlgOpt'))}
 function renderOpt(){const L=$('optL'),R=$('optR');L.replaceChildren();R.replaceChildren();
  L.append(el('div','note','Chọn các input số cần quét, đặt Từ / Đến / Bước. Mỗi tổ hợp chạy 1 backtest đầy đủ (chạy nền, nhiều luồng). Dùng cho chiến lược Pine Script.'));
@@ -2977,36 +2997,42 @@ function renderOpt(){const L=$('optL'),R=$('optR');L.replaceChildren();R.replace
  L.append(el('div','note','',null));const inf=el('div','note');inf.id='optInfo';L.append(inf);
  const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);const row=el('div','row');row.append(ap,ex);L.append(row);
  R.append(el('div','prog','<i id="optBar"></i>'),el('div','note','',null));const msg=el('div','note');msg.id='optMsg2';R.append(msg);const t=el('div','opt-t');t.id='optT';R.append(t);optInfo();optTable();optGoUi()}
-function optInfo(){const e=$('optInfo');if(!e)return;const n=optCount(),w=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));e.textContent=n?('Số tổ hợp: '+fK(n)+(n>2000?' – QUÁ NHIỀU (tối đa 2.000)':'')+' · '+w+' luồng chạy nền'):'Tích chọn ít nhất 1 input.'}
+function optInfo(){const e=$('optInfo');if(!e)return;const n=optCount(),w=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1));e.textContent=n?('Số tổ hợp: '+fK(n)+(n>100000?' (rất lớn – có thể mất rất lâu và tốn RAM)':'')+' · không giới hạn · '+w+' luồng chạy nền'):'Tích chọn ít nhất 1 input.'}
 function optGoUi(){const b=$('optGo');if(b){b.textContent=OPT.running?'■ Dừng':'▶ Chạy tối ưu';b.classList.toggle('blue',!OPT.running)}}
 function optStop(){for(const w of OPT.workers){try{w.terminate()}catch{}}OPT.workers=[];OPT.running=false;optGoUi()}
 function optRow(r){const m=r.m||{};return{id:r.id,inputs:r.inputs,net:m.net,netPct:m.net!=null?m.net/(m.cap||1)*100:null,pf:m.pf,wr:m.wr,n:m.n,mdd:m.mdd,nd:m.mdd>0&&m.cap?m.net/(m.mdd/100*m.cap):(m.net>0?1e9:0),halt:m.halt,err:m.err}}
 function optTable(){const t=$('optT');if(!t)return;t.replaceChildren();if(!OPT.res.length){t.append(el('p','note','Chưa có kết quả. Bấm "Chạy tối ưu".'));return}
- const rows=OPT.res.map(optRow).filter(x=>!x.err),k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=k in a.inputs?a.inputs[k]:a[k],vb=k in b.inputs?b.inputs[k]:b[k];return((va??-1e18)-(vb??-1e18))*d});
+ const rows=OPT.res.filter(x=>!x.err),k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=k in a.inputs?a.inputs[k]:a[k],vb=k in b.inputs?b.inputs[k]:b[k];return((va??-1e18)-(vb??-1e18))*d});
  const pk=OPT.params.filter(p=>p.on).map(p=>p.key),cols=[...pk.map(x=>[x,x]),['net','Net USD'],['netPct','Net %'],['pf','PF'],['wr','Win %'],['n','Lệnh'],['mdd','MaxDD %'],['nd','Net/DD']];
  const tb=el('table'),th=el('thead'),hr=el('tr');hr.append(el('th',null,'#'));for(const[kk,l]of cols){const h=el('th',null,l+(OPT.sort.k===kk?(d>0?' ▲':' ▼'):''));h.addEventListener('click',()=>{OPT.sort={k:kk,dir:OPT.sort.k===kk?-OPT.sort.dir:-1};optTable()});hr.append(h)}th.append(hr);tb.append(th);const bd=el('tbody');
  rows.slice(0,300).forEach((r,i)=>{const tr=el('tr','clk');if(OPT.sel===r.id)tr.style.background='var(--panel2)';tr.append(el('td',null,String(i+1)));for(const[kk]of cols){const v=kk in r.inputs?r.inputs[kk]:r[kk];const td=el('td',kk==='net'||kk==='netPct'?(v>=0?'pos':'neg'):null,v==null?'—':kk==='n'?fK(v):kk in r.inputs?String(v):kk==='pf'?(v>=999?'∞':fn(v,2)):kk==='nd'?(v>=1e8?'∞':fn(v,2)):fn(v,kk==='net'?0:2));tr.append(td)}tr.addEventListener('click',()=>{OPT.sel=r.id;optTable()});bd.append(tr)});tb.append(bd);t.append(tb)}
 function optApply(){const r=OPT.res.find(x=>x.id===OPT.sel);if(!r){toast('Chọn một dòng kết quả trước');return}S.strat.p.inputs={...(S.strat.p.inputs||{}),...r.inputs};saveStrat();closeDlg($('dlgOpt'));runBtSoon(0);toast('Đã áp dụng: '+Object.entries(r.inputs).map(([k,v])=>k+'='+v).join(', '))}
-async function optRun(){if(OPT.running){optStop();return}const ps=OPT.params.filter(p=>p.on);if(!ps.length){toast('Tích chọn ít nhất 1 input để tối ưu');return}const total=optCount();if(!total||total>2000){toast(total?'Quá nhiều tổ hợp (>2000) – giảm khoảng quét':'Khoảng Từ/Đến/Bước không hợp lệ');return}
- const combos=optCombos(),B=S.bars,N=OPT.useN==='all'?B.length:Math.min(B.length,Number(OPT.useN)),sub=B.slice(B.length-N),P=S.strat.p;
+async function optRun(){if(OPT.running){optStop();return}const ps=OPT.params.filter(p=>p.on);if(!ps.length){toast('Tích chọn ít nhất 1 input để tối ưu');return}
+ const plan=optPlan();if(!plan||!plan.total){toast('Khoảng Từ/Đến/Bước không hợp lệ');return}const total=plan.total;
+ if(total>20000&&!confirm('Sẽ chạy '+fK(total)+' tổ hợp. Việc này có thể mất rất lâu và tốn nhiều RAM. Tiếp tục?'))return;
+ const B=S.bars,N=OPT.useN==='all'?B.length:Math.min(B.length,Number(OPT.useN)),sub=B.slice(B.length-N),P=S.strat.p;
  const opt={inputs:{...(P.inputs||{})},cap:S.risk.cap,forceCap:false,props:P.props||null,from:0,to:0,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short};
- const nW=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1,combos.length));let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
- OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.cfgRun={n:N,from:sub[0].t,to:sub[N-1].t,combos:combos.length,keys:ps.map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};optGoUi();optTable();
- let finished=0;const upd=()=>{const bar=$('optBar'),msg=$('optMsg2');if(bar)bar.style.width=(OPT.res.length/combos.length*100)+'%';if(msg){const el_=(Date.now()-OPT.t0)/1000,eta=OPT.res.length?el_/OPT.res.length*(combos.length-OPT.res.length):0;msg.textContent=fK(OPT.res.length)+' / '+fK(combos.length)+' tổ hợp · '+Math.round(el_)+' giây'+(OPT.running&&OPT.res.length?' · còn ~'+Math.round(eta)+' giây':'')}};
- let tick=0;
- for(let w=0;w<nW;w++){const mine=combos.filter((c,i)=>i%nW===w),wk=new Worker(url);OPT.workers.push(wk);const mkA=k=>{const a=new Float64Array(N);for(let i=0;i<N;i++)a[i]=sub[i][k];return a},arr={t:mkA('t'),o:mkA('o'),h:mkA('h'),l:mkA('l'),c:mkA('c'),v:mkA('v')};
-  wk.onmessage=ev=>{const d=ev.data;if(d.type==='ready')wk.postMessage({type:'run',combos:mine});else if(d.type==='res'){OPT.res.push({id:d.id,inputs:combos[d.id].inputs,m:d.m});upd();if(++tick%5===0||OPT.res.length===combos.length)optTable()}else if(d.type==='done'){if(++finished===nW){OPT.running=false;optStop();optTable();upd();toast('Tối ưu xong: '+fK(OPT.res.length)+' tổ hợp')}}else if(d.type==='err'){optStop();toast('Lỗi Pine: '+d.msg)}};
+ const nW=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1,total));let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
+ OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.cfgRun={n:N,from:sub[0].t,to:sub[N-1].t,combos:total,keys:ps.map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};optGoUi();optTable();
+ let finished=0,tmr=0;const keys=plan.keys;
+ const upd=()=>{const bar=$('optBar'),msg=$('optMsg2'),got=OPT.res.length;if(bar)bar.style.width=Math.min(100,got/total*100)+'%';if(msg){const el_=(Date.now()-OPT.t0)/1000,eta=got?el_/got*(total-got):0;msg.textContent=fK(got)+' / '+fK(total)+' tổ hợp · '+Math.round(el_)+' giây'+(OPT.running&&got?' · còn ~'+(eta>=120?Math.round(eta/60)+' phút':Math.round(eta)+' giây'):'')}};
+ for(let w=0;w<nW;w++){const wk=new Worker(url);OPT.workers.push(wk);const mkA=k=>{const a=new Float64Array(N);for(let i=0;i<N;i++)a[i]=sub[i][k];return a},arr={t:mkA('t'),o:mkA('o'),h:mkA('h'),l:mkA('l'),c:mkA('c'),v:mkA('v')};
+  wk.onmessage=ev=>{const d=ev.data;
+   if(d.type==='ready')wk.postMessage({type:'run',plan,start:w,step:nW});
+   else if(d.type==='res'){for(const x of d.arr){const inputs={};keys.forEach((k,i)=>inputs[k]=x.v[i]);OPT.res.push(optRow({id:x.id,inputs,m:x.m}))}upd();if(!tmr)tmr=setTimeout(()=>{tmr=0;optTable()},Math.max(400,Math.min(3000,OPT.res.length/300)))}
+   else if(d.type==='done'){if(++finished===nW){clearTimeout(tmr);tmr=0;optStop();optTable();upd();toast('Tối ưu xong: '+fK(OPT.res.length)+' tổ hợp')}}
+   else if(d.type==='err'){optStop();toast('Lỗi Pine: '+d.msg)}};
   wk.onerror=e=>{e.preventDefault&&e.preventDefault();optStop();toast('Lỗi worker: '+(e.message||''))};
   wk.postMessage({type:'init',n:N,code:P.code,opt,...arr},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer])}
  setTimeout(()=>URL.revokeObjectURL(url),120000);upd()}
-function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất');return}const{sheet,C,tcs}=RP,rows=OPT.res.map(optRow).filter(x=>!x.err);const k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=k in a.inputs?a.inputs[k]:a[k],vb=k in b.inputs?b.inputs[k]:b[k];return((va??-1e18)-(vb??-1e18))*d});
+function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất');return}const{sheet,C,tcs}=RP;let rows=OPT.res.filter(x=>!x.err);const k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=k in a.inputs?a.inputs[k]:a[k],vb=k in b.inputs?b.inputs[k]:b[k];return((va??-1e18)-(vb??-1e18))*d});const XCAP=200000,totRows=rows.length;if(rows.length>XCAP)rows=rows.slice(0,XCAP);
  const pk=OPT.params.filter(p=>p.on).map(p=>p.key),hdr=['Rank',...pk,'Net profit USD','Net %','Profit factor','Win rate %','Trades','Max drawdown %','Net / Max DD','Stopped by'],sh=sheet('Optimization',{widths:[8,...pk.map(()=>14),16,11,13,12,10,15,13,16],freeze:'A2',rowH:{1:34}});
  sh.rows[0]=hdr.map(x=>C(x,'th'));rows.forEach((r,i)=>{const b=i%2===0?0:1;sh.rows.push([C(i+1,tcs('int','center',b)),...pk.map(x=>C(r.inputs[x],tcs('gen','center',b))),C(+r.net.toFixed(2),tcs('n2neg','right',b)),C(+r.netPct.toFixed(2),tcs('n2neg','right',b)),C(r.pf>=999?999:+r.pf.toFixed(3),tcs('n3','right',b)),C(+r.wr.toFixed(2),tcs('n2','right',b)),C(r.n,tcs('int','right',b)),C(+r.mdd.toFixed(2),tcs('n2','right',b)),C(r.nd>=1e8?'∞':+r.nd.toFixed(2),tcs('n2neg','right',b)),C(r.halt||'',tcs('gen','center',b))])});
  sh.filter='A1:'+RP.colL(hdr.length-1)+(rows.length+1);sh.tab='FF2962FF';
  const st=sheet('Settings',{widths:[30,60]});const cr=OPT.cfgRun||{},R=st.rows;R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
  add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Combinations',cr.combos);add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);
  const bi=S.strat.p.inputs||{};for(const x of S.pineMeta.inputs)if(!(pk.includes(x.key)))add('Fixed '+x.key,bi[x.key]!==undefined?bi[x.key]:x.def);
- const d0=new Date();dlBlob(RP.toXlsx([sh,st]),'Optimization_'+(stratTitle()||'strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_')+'_'+d0.getFullYear()+pad2(d0.getMonth()+1)+pad2(d0.getDate())+'.xlsx');toast('Đã xuất '+rows.length+' kết quả ra Excel')}
+ const d0=new Date();dlBlob(RP.toXlsx([sh,st]),'Optimization_'+(stratTitle()||'strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_')+'_'+d0.getFullYear()+pad2(d0.getMonth()+1)+pad2(d0.getDate())+'.xlsx');toast(totRows>rows.length?'Đã xuất '+fK(rows.length)+' dòng tốt nhất / '+fK(totRows)+' kết quả (giới hạn file Excel)':'Đã xuất '+fK(rows.length)+' kết quả ra Excel')}
 $('optGo').addEventListener('click',optRun);$('optX').addEventListener('click',optXlsx);$('dlgOpt').addEventListener('close',optStop);
 tg('stpOpt',openOpt);tg('btnOpt',openOpt);
 /* ================= ALERTS PANEL (kiểu TradingView) ================= */
@@ -3057,7 +3083,7 @@ setInterval(()=>{const e=$('rbClock');if(e){const d=dz(Date.now());e.textContent
 function snapshot(){try{cv.toBlob(b=>{if(b){dlBlob(b,'chart_'+sym().short+'_'+S.tf+'.png');toast('Đã lưu ảnh biểu đồ')}})}catch{toast('Không chụp được ảnh')}}
 tg('btnSnap',snapshot);tg('btnXlsxTop',exportXlsx);
 /* ---- trạng thái khởi tạo ---- */
-S.sel=null;S.meas=null;S.pm=null;S.stHide=false;S.drawHide=false;S.lockV=null;S.hlTrade=null;S.legCol=false;S.sideTab='bt';S.rp=null;S.magnet=!!LS.get('xt4_magnet',false);S.stay=!!LS.get('xt4_stay',false);S.lockDraw=!!LS.get('xt4_lockd',false);S.dShare=LS.get('xt4_dshare',true)!==false;S.fav=(()=>{const f=LS.get('xt4_fav',[]);return Array.isArray(f)?f.filter(t=>DRAW_TOOLS.includes(t)):[]})();S.favOnly=false;
+S.sel=null;S.meas=null;S.pm=null;S.lockPm=!!LS.get('xt4_plock',false);S.stHide=false;S.drawHide=false;S.lockV=null;S.hlTrade=null;S.legCol=false;S.sideTab='bt';S.rp=null;S.magnet=!!LS.get('xt4_magnet',false);S.stay=!!LS.get('xt4_stay',false);S.lockDraw=!!LS.get('xt4_lockd',false);S.dShare=LS.get('xt4_dshare',true)!==false;S.fav=(()=>{const f=LS.get('xt4_fav',[]);return Array.isArray(f)?f.filter(t=>DRAW_TOOLS.includes(t)):[]})();S.favOnly=false;
 buildToolbar();bindToolbar();bindRail();bindRange();setSide(LS.get('xt4_side',true)!==false,false);updTb();updTz();
 (function(){const rz=$('stpRz');let dr=null;const setH=h=>{const v=Math.max(120,Math.min(Math.round(window.innerHeight*0.82),h));document.documentElement.style.setProperty('--stph',v+'px');return v};const sv=Number(LS.get('xt4_stph',0));if(sv>0)setH(sv);
  rz.addEventListener('pointerdown',e=>{if(e.button>0)return;rz.setPointerCapture(e.pointerId);if($('stp').classList.contains('closed'))setStpOpen(true);dr={y:e.clientY,h:$('stpBody').getBoundingClientRect().height,v:0};rz.classList.add('on');e.preventDefault()});
