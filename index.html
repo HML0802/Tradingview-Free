@@ -81,6 +81,14 @@ select.tsel option,select.tsel optgroup{background:var(--panel);color:var(--text
 .stp .tl td:nth-child(2),.stp .tl th:nth-child(2),.stp .tl td:nth-child(3),.stp .tl th:nth-child(3),.stp .tl td:nth-child(4),.stp .tl th:nth-child(4){text-align:left}
 .stp .tl td,.stp .tl th{white-space:nowrap}
 .stp .tl tr.ex td{border-bottom:0}
+.stp table.rp td,.stp table.rp th{white-space:nowrap;text-align:center}
+.stp table.rp th{background:var(--panel2);color:var(--text);font-weight:600;white-space:normal;position:static}
+.stp table.rp tr.rp-hd th{position:sticky;top:0;z-index:1}
+.stp table.rp td:first-child,.stp table.rp th:first-child{text-align:left}
+.stp table.rp td.rp-l,.stp table.rp th.rp-l{text-align:left}
+.stp table.rp td.rp-t{font-size:14px;font-weight:700;white-space:normal;text-align:center}
+.stp table.rp td.rp-s{color:var(--muted);white-space:normal;text-align:center;font-size:11.5px}
+.stp table.rp td.rp-h{font-weight:700;text-align:left;background:var(--panel2)}
 .sub{color:var(--muted);font-size:11px;display:block}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
 .box{border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
@@ -282,13 +290,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <div class="stp-h">
         <button type="button" class="stp-name" id="stpName" title="Thu gọn / mở rộng Strategy Tester" aria-expanded="false">▴ Strategy Tester</button>
         <div class="stp-tabs" role="tablist">
-          <button type="button" data-st="ov" class="on">Tổng quan</button><button type="button" data-st="pf">Hiệu suất</button><button type="button" data-st="ta">Phân tích lệnh</button><button type="button" data-st="tl">Danh sách lệnh</button>
+          <button type="button" data-st="ov" class="on">Tổng quan</button><button type="button" data-st="pf">Hiệu suất</button><button type="button" data-st="ta">Phân tích lệnh</button><button type="button" data-st="tl">Danh sách lệnh</button><button type="button" data-st="rp">Báo cáo Excel</button>
         </div>
         <span class="stp-info" id="stpInfo"></span>
         <div class="tpw"><button type="button" class="tbtn" id="tpBtn" aria-haspopup="true" title="Khoảng thời gian kiểm thử">📅 <span id="tpLbl">Khoảng trên biểu đồ</span> ▾</button><div class="tpm" id="tpMenu" hidden></div></div>
         <button type="button" class="tbtn" id="stpProp" title="Thuộc tính chiến lược (vốn, khối lượng, phí, trượt giá)" aria-label="Thuộc tính chiến lược">⚙</button>
         <button type="button" class="tbtn" id="stpAlert" title="Tạo cảnh báo cho chiến lược" aria-label="Tạo cảnh báo cho chiến lược">⏰</button>
         <button type="button" class="tbtn" id="stpCsv" title="Xuất danh sách lệnh CSV" aria-label="Xuất CSV">⤓</button>
+        <button type="button" class="tbtn" id="stpXlsx" title="Xuất báo cáo Excel đầy đủ (Performance, Trades analysis, Trades, Properties, báo cáo tuần/tháng/năm, FTMO…)" aria-label="Xuất Excel">⤓ Excel</button>
       </div>
       <div class="stp-b" id="stpBody" aria-live="polite"></div>
     </div>
@@ -310,7 +319,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <div id="btHead"></div>
       <div id="btStats" aria-live="polite"></div>
       <canvas id="cvEq" aria-label="Đường vốn"></canvas>
-      <div class="row"><button type="button" class="btn ghost sm" id="btnExp">Xuất CSV giao dịch</button></div>
+      <div class="row"><button type="button" class="btn ghost sm" id="btnExp">Xuất CSV giao dịch</button><button type="button" class="btn sm" id="btnXlsx">⤓ Xuất báo cáo Excel đầy đủ</button></div>
       <div class="row"><button type="button" class="btn sm" id="btnOpenStp">▴ Mở Strategy Tester đầy đủ</button></div>
       <p class="note">Lệnh đặt khi nến đóng, khớp ở giá mở nến kế tiếp (giống TradingView mặc định). Nếu SL và TP cùng chạm trong một nến, ưu tiên SL. Có spread, gap qua SL; Pine Script có thêm hoa hồng và trượt giá (⚙ Thuộc tính). Chưa tính swap, margin. Kết quả quá khứ không đảm bảo lợi nhuận tương lai.</p>
     </div>
@@ -1652,10 +1661,10 @@ function editProps(){if(!S.strat){openPick('str');return}if(!isPine()){editStrat
 /* ================= Strategy Tester panel ================= */
 function setStpOpen(open,silent){const st=$('stp');st.classList.toggle('closed',!open);$('stpName').setAttribute('aria-expanded',String(open));$('stpName').textContent=(open?'▾ ':'▴ ')+(S.strat?stratTitle():'Strategy Tester');if(!silent){LS.set('xt4_stp',{open,tab:S.stTab});renderStp();schedule()}}
 $('stpName').addEventListener('click',()=>setStpOpen($('stp').classList.contains('closed')));
-document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{S.stTab=b.dataset.st;document.querySelectorAll('[data-st]').forEach(x=>x.classList.toggle('on',x===b));S.tlN=200;if($('stp').classList.contains('closed'))setStpOpen(true);else{LS.set('xt4_stp',{open:true,tab:S.stTab});renderStp()}}));
+document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{S.stTab=b.dataset.st;document.querySelectorAll('[data-st]').forEach(x=>x.classList.toggle('on',x===b));S.tlN=200;S.rpN=300;if($('stp').classList.contains('closed'))setStpOpen(true);else{LS.set('xt4_stp',{open:true,tab:S.stTab});renderStp()}}));
 $('stpProp').addEventListener('click',editProps);
 $('stpAlert').addEventListener('click',()=>openAlertDlg(S.strat?{type:'strat'}:{type:'price'}));
-$('stpCsv').addEventListener('click',exportCsv);
+$('stpCsv').addEventListener('click',exportCsv);$('stpXlsx').addEventListener('click',exportXlsx);$('btnXlsx').addEventListener('click',exportXlsx);
 $('btnOpenStp').addEventListener('click',()=>{setStpOpen(true);$('stp').scrollIntoView({block:'nearest'})});
 function lowB(B,t){let lo=0,hi=B.length;while(lo<hi){const m=(lo+hi)>>1;if(B[m].t<t)lo=m+1;else hi=m}return lo}
 function calcMet(){const bt=S.bt,B=S.bars,n=B.length;if(!bt||!bt.eqb||!n||bt.eqb.length>n||bt.t0!==B[0].t||bt.eqb.length<2)return null;const rg=tpRange(),ne=bt.eqb.length;let i0=rg.from?Math.min(ne-1,lowB(B,rg.from)):0,i1=Math.min(ne-1,rg.to?Math.max(i0,lowB(B,rg.to+1)-1):n-1);
@@ -1680,7 +1689,7 @@ function renderStp(msg){const st=$('stp');if(!st)return;$('stpName').textContent
  if(!S.strat){body.append(E2('p','note','Chưa có chiến lược trên biểu đồ. Bấm ♟ Chiến lược hoặc 📝 Pine Editor để thêm – Strategy Tester sẽ hiển thị kết quả ở đây.'));return}
  if(msg){body.append(E2('p','note err',msg));return}
  if(!S.met){body.append(E2('p','note',S.bars.length?'Đang tính…':'Chưa có dữ liệu.'));return}
- ({ov:stOv,pf:stPf,ta:stTa,tl:stTl})[S.stTab](body,S.met)}
+ ({ov:stOv,pf:stPf,ta:stTa,tl:stTl,rp:stRp})[S.stTab||'ov'](body,S.met)}
 function card(k,v,s2,cls){const c=E2('div','card');c.append(E2('div','k',k),E2('div','v'+(cls?' '+cls:''),v));if(s2)c.append(E2('div','s',s2));return c}
 const cl=v=>v>0?'pos':v<0?'neg':'';
 function stOv(body,M){const A=M.A,cs=E2('div','cards');
@@ -1739,6 +1748,414 @@ function stTl(body,M){const T=S.trades;if(!T.length){body.append(E2('p','note','
   const pn=E2('td',cl(t.pnl));pn.append(document.createTextNode(sg(t.pnl)+' USD'),E2('span','sub',pc(t.pnl/val*100)));const ru=E2('td');ru.append(document.createTextNode(fn(t.ru||0)+' USD'),E2('span','sub',fn((t.ru||0)/val*100)+'%'));const dd=E2('td');dd.append(document.createTextNode(fn(t.dd||0)+' USD'),E2('span','sub',fn((t.dd||0)/val*100)+'%'));const cu=E2('td',cl(cum[k]));cu.append(document.createTextNode(sg(cum[k])+' USD'),E2('span','sub',pc(cum[k]/(S.bt?S.bt.cap:1)*100)));
   for(const x of [pn,ru,dd,cu]){x.rowSpan=2;r1.append(x)}r2.append(E2('td',t.dir>0?'pos':'neg','Vào '+side),E2('td',null,tFull(t.tIn)),E2('td',null,t.id||side),E2('td',null,fp(t.entry)),E2('td',null,qtys(t.qty)));tb.append(r1,r2)}
  tbl.append(tb);body.append(tbl);if(T.length>N){const b=E2('button','btn ghost sm','Xem thêm ('+fK(T.length-N)+' lệnh cũ hơn)');b.type='button';b.style.marginTop='8px';b.addEventListener('click',()=>{S.tlN+=500;renderStp()});body.append(b)}}
+/* ================= Báo cáo chiến lược đầy đủ (Excel + panel) ================= */
+const RP=(()=>{
+'use strict';
+const fin=Number.isFinite,pad=n=>String(n).padStart(2,'0');
+const r2=v=>fin(v)?Math.round(v*100)/100:null,r3=v=>fin(v)?Math.round(v*1000)/1000:null;
+const xs=ms=>{const d=new Date(ms);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds())/864e5+25569};
+const xsd=(y,m,d)=>Date.UTC(y,m,d)/864e5+25569;
+const lDay=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const lMon=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+function isoWk(ms){const d=new Date(ms),t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())),dn=(t.getUTCDay()+6)%7,mon=new Date(t);mon.setUTCDate(t.getUTCDate()-dn);t.setUTCDate(t.getUTCDate()-dn+3);const ft=new Date(Date.UTC(t.getUTCFullYear(),0,4)),w=1+Math.round(((t-ft)/864e5-3+((ft.getUTCDay()+6)%7))/7);return{y:t.getUTCFullYear(),w,mon:mon.getTime()/864e5+25569}}
+const enDT=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+
+/* ---------- định dạng số & kiểu ô ---------- */
+const NF={gen:'General',int:'0',n1:'0.0',n2:'0.00',n3:'0.000',thou:'#,##0',pct0:'0%',pct1:'0.0%;[Red]\\-0.0%;\\-',pct2:'0.00%',usd2:'\\$#,##0.00;[Red]"($"#,##0.00\\);\\-',usd0:'\\$#,##0;[Red]"($"#,##0\\);\\-',vnd:'_(* #,##0_);_(* \\(#,##0\\);_(* \\-??_);_(@_)',eur:'#,##0" €"',dt:'yyyy\\-mm\\-dd\\ hh:mm',d:'yyyy\\-mm\\-dd'};
+const ST={def:{},b:{b:1},n2:{fmt:'n2'},dt:{fmt:'dt'},
+ title:{sz:16,b:1,col:'FF17324D',h:'center',v:'center',wrap:1},sub:{sz:10,col:'FF67758A',h:'center',v:'center',wrap:1},
+ th:{sz:11,b:1,col:'FFFFFFFF',fill:'FF17324D',h:'center',v:'center',wrap:1,bd:1},th2:{sz:11,b:1,col:'FFFFFFFF',fill:'FF35597A',h:'center',v:'center',wrap:1,bd:1},
+ sec:{sz:13,b:1,col:'FFFFFFFF',fill:'FF17324D',v:'center'},h13:{sz:13,b:1,col:'FF17324D'},h11:{sz:11,b:1,col:'FF17324D'},t11:{sz:11,wrap:1},src:{sz:10,col:'FF67758A'},
+ tot:{sz:11,b:1,col:'FFFFFFFF',fill:'FF17324D',h:'center',bd:1}};
+for(const k of Object.keys(NF))ST['tot|'+k]={sz:11,b:1,col:'FFFFFFFF',fill:'FF17324D',h:'center',bd:1,fmt:k};
+function cs(fmt,h,b,wrap){fmt=fmt||'gen';h=h||'center';const k='c|'+fmt+'|'+h+'|'+(b?1:0)+'|'+(wrap?1:0);if(!ST[k])ST[k]={fill:'FFF1F6FA',bd:1,fmt,h,b:b?1:0,wrap:wrap?1:0};return k}
+function inp(fmt){const k='in|'+fmt;if(!ST[k])ST[k]={fill:'FFFFFF00',col:'FF0000FF',bd:1,h:'center',fmt};return k}
+const C=(v,s,f)=>({v,s,f});
+const D=(ms,s)=>({v:xs(ms),s:s||'dt'});
+
+/* ---------- nhóm lệnh & chỉ số (giống TradingView) ---------- */
+function decorate(T,ms,barsOf){return T.map((t,i)=>{const val=Math.abs(t.entry*t.qty)||1;return{t,i,n:i+1,dir:t.dir,pnl:t.pnl,val,ret:t.pnl/val*100,nb:barsOf?barsOf(t):Math.max(0,Math.round((t.tOut-t.tIn)/ms)),ru:t.ru||0,dd:t.dd||0,qty:t.qty,comm:t.comm||0}})}
+function grp(L){const o={n:L.length,w:0,l:0,e:0,gp:0,gl:0,maxW:0,maxL:0,maxWp:0,maxLp:0,spAll:0,spW:0,spL:0,bars:0,barsW:0,barsL:0,comm:0,maxQty:0,mw:0,ml:0};let cw=0,cl=0;
+ for(const x of L){o.spAll+=x.ret;o.bars+=x.nb;o.comm+=x.comm;if(x.qty>o.maxQty)o.maxQty=x.qty;
+  if(x.pnl>0){o.w++;o.gp+=x.pnl;o.spW+=x.ret;o.barsW+=x.nb;if(x.pnl>o.maxW)o.maxW=x.pnl;if(x.ret>o.maxWp)o.maxWp=x.ret;cw++;cl=0}
+  else if(x.pnl<0){o.l++;o.gl-=x.pnl;o.spL-=x.ret;o.barsL+=x.nb;if(-x.pnl>o.maxL)o.maxL=-x.pnl;if(-x.ret>o.maxLp)o.maxLp=-x.ret;cl++;cw=0}
+  else{o.e++;cw=0;cl=0}
+  if(cw>o.mw)o.mw=cw;if(cl>o.ml)o.ml=cl}
+ const N=o.n;o.net=o.gp-o.gl;o.pf=o.gl>0?o.gp/o.gl:(o.gp>0?Infinity:NaN);o.exp=N?o.net/N:NaN;o.expP=N?o.spAll/N:NaN;o.avgW=o.w?o.gp/o.w:NaN;o.avgL=o.l?o.gl/o.l:NaN;o.avgWp=o.w?o.spW/o.w:NaN;o.avgLp=o.l?o.spL/o.l:NaN;o.rat=o.w&&o.l?o.avgW/o.avgL:NaN;o.wr=N?o.w/N*100:NaN;o.barsAvg=N?o.bars/N:NaN;o.barsWAvg=o.w?o.barsW/o.w:NaN;o.barsLAvg=o.l?o.barsL/o.l:NaN;return o}
+function cycles(pts){const n=pts.length,dd=[],ru=[];let i=1,cp=pts[0].v,ct=pts[0].t;
+ while(i<n){while(i<n&&pts[i].v>=cp){cp=pts[i].v;ct=pts[i].t;i++}
+  if(i>=n)break;let tro=cp,trt=ct;
+  while(i<n&&pts[i].v<cp){if(pts[i].v<tro){tro=pts[i].v;trt=pts[i].t}i++}
+  const rt=i<n?pts[i].t:pts[n-1].t;dd.push([cp-tro,(rt-ct)/864e5]);
+  if(i<n){let hi=pts[i].v,ht=pts[i].t;i++;while(i<n&&pts[i].v>=hi){hi=pts[i].v;ht=pts[i].t;i++}ru.push([hi-tro,(ht-trt)/864e5]);cp=hi;ct=ht}}
+ const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0,mx=a=>a.reduce((m,x)=>Math.max(m,x),0);
+ return{ddAvg:avg(dd.map(x=>x[0])),ddDur:avg(dd.map(x=>x[1])),ddMax:mx(dd.map(x=>x[0])),ruAvg:avg(ru.map(x=>x[0])),ruDur:avg(ru.map(x=>x[1])),ruMax:mx(ru.map(x=>x[0]))}}
+function calc(env){const cap=env.cap,ms=env.ms||6e4,L=decorate(env.T,ms,env.barsOf);
+ const A=grp(L),Lg=grp(L.filter(x=>x.dir>0)),Sh=grp(L.filter(x=>x.dir<0));
+ const mean=A.n?L.reduce((s,x)=>s+x.ret,0)/A.n:0,sd=A.n?Math.sqrt(L.reduce((s,x)=>s+(x.ret-mean)**2,0)/A.n):0;
+ const out=(g,dir)=>{let c=0,p=0;if(sd>0)for(const x of L){if(dir&&x.dir!==dir)continue;if(Math.abs(x.ret-mean)>2*sd){c++;p+=x.pnl}}return{n:c,p}};
+ A.out=out(0,0);Lg.out=out(0,1);Sh.out=out(0,-1);
+ let eq=0,pk=0,lo=0,idd=0,iru=0,mm=0,msum=0;const pts=[{t:L.length?L[0].t.tIn:0,v:0}];
+ for(const x of L){if(pk-(eq-x.dd)>idd)idd=pk-(eq-x.dd);if(eq+x.ru-lo>iru)iru=eq+x.ru-lo;eq+=x.pnl;if(eq>pk)pk=eq;if(eq<lo)lo=eq;pts.push({t:x.t.tOut,v:eq});
+  const px=x.qty?(x.dir>0?x.t.entry+x.ru/x.qty:x.t.entry+x.dd/x.qty):x.t.entry;const mg=Math.abs(x.qty*Math.max(px,x.t.entry));if(mg>mm)mm=mg;msum+=Math.abs(x.qty*x.t.entry)*x.nb}
+ const cy=cycles(pts);const nB=env.nBars||1;const avgM=msum/nB;
+ const yrs=Math.max(1e-9,((env.lastT||0)-(env.firstT||0))/(365.25*864e5));
+ const cagr=n=>{const g=1+n/cap;return g>0?(Math.pow(g,1/yrs)-1)*100:NaN};
+ return{cap,A,L:Lg,S:Sh,idd,iru,cy,maxMargin:mm,avgMargin:avgM,acct:mm+idd,cagr,sharpe:env.sharpe,sortino:env.sortino,bh:env.bh,bhp:env.bhp,open:env.open||null,decorated:L}}
+
+/* ---------- mô phỏng FTMO ---------- */
+function ftSim(L,start,cfg,tgt){let bal=cfg.cap,dayStart=bal,curDay=null,minEq=bal,n=0;const days=new Set();
+ for(let i=start;i<L.length;i++){const t=L[i],d=cfg.dayOf(t.tIn);if(d!==curDay){curDay=d;dayStart=bal}days.add(d);n++;
+  const eq=bal-(t.dd||0);if(eq<minEq)minEq=eq;
+  if(eq<cfg.cap*(1-cfg.mx))return{res:'TẠCH',why:cfg.whyMax,end:t.tOut,n,days:days.size,minEq,next:i+1};
+  if(eq<dayStart-cfg.cap*cfg.dly)return{res:'TẠCH',why:cfg.whyDay,end:t.tOut,n,days:days.size,minEq,next:i+1};
+  bal+=t.pnl;
+  if(bal>=cfg.cap*(1+tgt)-1e-9&&days.size>=cfg.minDays)return{res:'PASS',why:'Đạt mục tiêu',end:t.tOut,n,days:days.size,minEq,next:i+1}}
+ return{res:'ĐANG CHẠY',why:'Hết dữ liệu',end:L[L.length-1].tOut,n,days:days.size,minEq,next:L.length}}
+function ftFull(L,start,cfg){const r1=ftSim(L,start,cfg,cfg.tgt1);if(r1.res!=='PASS')return{start:L[start].tIn,r1,r2:null,last:r1};const r2=ftSim(L,r1.next,cfg,cfg.tgt2);return{start:L[start].tIn,r1,r2,last:r2}}
+function ftAll(L,cfg){const monthly=[],cont=[];if(!L.length)return{monthly,cont};
+ const seen=new Set();for(let i=0;i<L.length;i++){const k=lMon(L[i].tIn);if(seen.has(k))continue;seen.add(k);const a=ftFull(L,i,cfg);a.key=k;monthly.push(a)}
+ let i=0,k=1;while(i<L.length){const a=ftFull(L,i,cfg);a.key=String(k++);cont.push(a);if(a.last.res==='ĐANG CHẠY')break;i=a.last.next}
+ for(const a of monthly.concat(cont)){const c=a.r1.res,j=a.r2?a.r2.res:null;a.fin=c==='TẠCH'?'TẠCH VÒNG 1':c==='ĐANG CHẠY'?'CHƯA XONG':j==='PASS'?'PASS CẢ 2 VÒNG':j==='TẠCH'?'TẠCH VÒNG 2':'CHƯA XONG';a.finEnd=a.fin==='CHƯA XONG'?'':(c==='TẠCH'?a.r1.end:a.r2.end);a.totDays=a.fin==='PASS CẢ 2 VÒNG'?Math.floor(xs(a.r2.end))-Math.floor(xs(a.start)):''}
+ return{monthly,cont}}
+
+/* ---------- dựng các sheet ---------- */
+function sheet(name,o){return Object.assign({name,rows:[],merges:[],widths:[],rowH:{},cf:[]},o||{})}
+const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+function build(env){
+ const cap=env.cap,ft=env.ft,K=calc(env),A=K.A,Lg=K.L,Sh=K.S,L=K.decorated;
+ const T=env.T.slice(),Tn=L.map(x=>({tIn:x.t.tIn,tOut:x.t.tOut,pnl:x.pnl,dd:x.dd,ru:x.ru,n:x.n,id:x.t.id,xid:x.t.xid,reason:x.t.reason,dir:x.dir,entry:x.t.entry,exit:x.t.exit,qty:x.qty,val:x.val,ret:x.ret,nb:x.nb,comm:x.comm}));
+ const ftL=Tn.slice().sort((a,b)=>a.tIn-b.tIn);
+ const cfg={cap:ft.cap,tgt1:ft.tgt1,tgt2:ft.tgt2,dly:ft.dly,mx:ft.mx,minDays:ft.minDays,dayOf:env.dayOf||lDay,whyMax:'Max Loss '+r2(ft.mx*100)+'%',whyDay:'Max Daily Loss '+r2(ft.dly*100)+'%'};
+ const F=ftAll(ftL,cfg),sheets=[];
+ const sz=ft.cap/1000,pc=v=>r2(v*100),tn=env.title||'Chiến lược',sym=env.symbol||'',tfl=env.tfLabel||'';
+ const rangeTxt=Tn.length?lDay(Math.min(...Tn.map(t=>t.tIn))).slice(0,7).split('-').reverse().join('/')+' – '+lDay(Math.max(...Tn.map(t=>t.tOut))).slice(0,7).split('-').reverse().join('/'):'';
+ const qty=A.maxQty;
+ /* ---- Thiet lap FTMO ---- */
+ {const s=sheet('Thiet lap FTMO',{tab:null,widths:[38,16,12,70],rowH:{1:30,3:36}});const R=s.rows;
+  R[0]=[C('THIẾT LẬP KIỂM TRA QUỸ FTMO 2-STEP '+sz+'K','title')];s.merges.push('A1:D1');
+  R[1]=[C('Ô nền vàng là giả định có thể sửa. Các bảng tổng hợp/tháng dùng công thức tham chiếu các ô này.','sub')];s.merges.push('A2:D2');s.rowH[2]=30;
+  R[2]=['Thông số','Giá trị','Đơn vị','Nguồn / ghi chú'].map(x=>C(x,'th'));
+  const P=[['Vốn quỹ (Initial Simulated Capital)',ft.cap,'USD','Tab FTMO của Terminal: quỹ '+sz+'k','thou'],['Khối lượng mỗi lệnh',qty,'hợp đồng','Lấy từ backtest hiện tại (khối lượng lớn nhất của các lệnh)','gen'],['Mục tiêu lợi nhuận Vòng 1 (FTMO Challenge)',ft.tgt1,'%','FTMO 2-Step: 10% + 5% – ftmo.com/en/2-step-challenge','pct0'],['Mục tiêu lợi nhuận Vòng 2 (Verification)',ft.tgt2,'%','FTMO 2-Step: Vòng 2 = một nửa mục tiêu Vòng 1','pct0'],['Max Daily Loss',ft.dly,'%','FTMO 2-Step: 5% vốn ban đầu, tính từ balance đầu ngày (giờ Praha CE(S)T), theo equity','pct0'],['Max Loss (cố định)',ft.mx,'%','FTMO 2-Step: 10% vốn ban đầu, equity không được thấp hơn mức này','pct0'],['Số ngày giao dịch tối thiểu mỗi vòng',ft.minDays,'ngày','FTMO 2-Step: 4 ngày; không giới hạn thời gian','gen'],['Tỷ giá quy đổi',ft.vnd,'VND/USD','Cột VND = USD × tỷ giá','thou'],['Phí thi '+sz+'k 2-Step',ft.fee,'EUR',ft.fee?'Giá niêm yết trên ftmo.com (tham khảo, có thể thay đổi); được hoàn khi nhận reward đầu tiên':'Chưa có dữ liệu phí cho quy mô này – nhập phí thi (EUR) vào ô vàng','thou']];
+  P.forEach((p,i)=>{R[3+i]=[C(p[0],cs('gen','left')),C(p[1],inp(p[4])),C(p[2],cs('gen','center')),C(p[3],cs('gen','left',0,1))]});
+  R[14]=[C('Cách mô phỏng pass/tạch (giả định):','h11')];
+  const rules=['1. Mỗi vòng bắt đầu lại từ '+fmtInt(ft.cap)+' USD, chạy đúng các lệnh trong sheet Trades theo thứ tự thời gian vào lệnh.','2. Equity thấp nhất của mỗi lệnh = balance trước lệnh − drawdown (MAE) của lệnh đó → dùng để kiểm tra Max Loss và Max Daily Loss.','3. PASS khi balance sau khi đóng lệnh ≥ mục tiêu VÀ đã có ≥ '+ft.minDays+' ngày giao dịch. Vòng 2 bắt đầu từ lệnh kế tiếp sau khi pass vòng 1.','4. TẠCH khi equity < '+fmtInt(ft.cap*(1-ft.mx))+' USD (Max Loss) hoặc < balance đầu ngày − '+fmtInt(ft.cap*ft.dly)+' USD (Max Daily Loss). Ngày tính theo giờ Praha (CET/CEST) như tab FTMO.','5. Không tính swap/trượt giá thực tế của FTMO. Kết quả là backtest lịch sử, không đảm bảo cho tương lai.','6. Kết quả mô phỏng (sheet FTMO theo thang / FTMO lien tuc) là giá trị tính sẵn bởi Strategy Tester; đổi ô vàng ở đây KHÔNG tự chạy lại mô phỏng.'];
+  if(env.cap!==ft.cap)rules.push('7. Lưu ý: backtest dùng vốn '+fmtInt(env.cap)+' USD nhưng quỹ mô phỏng là '+fmtInt(ft.cap)+' USD; P&L các lệnh được lấy nguyên trạng từ backtest.');
+  rules.forEach((x,i)=>{R[15+i]=[C(x,'t11')];s.merges.push('A'+(16+i)+':D'+(16+i));s.rowH[16+i]=30});
+  s.mapSetup=true;sheets.push(s)}
+ const SET="'Thiet lap FTMO'!";
+ /* ---- Performance ---- */
+ const perf=sheet('Performance',{widths:[48.8,14.8,8.8,9.8,8.8,10.8,8.8],freeze:'A2'});
+ {const R=perf.rows,H=['','All USD','All %','Long USD','Long %','Short USD','Short %'];R[0]=H.map(x=>x?C(x,'b'):null);
+  const pr=(v)=>fin(v)?r2(v/cap*100):null,rowv=(lab,a)=>{R.push([lab].concat(a.map((v,i)=>v==null||(typeof v==='number'&&!fin(v))?null:(i%2===1?C(r2(v),'n2'):(typeof v==='string'?v:r2(v))))))};
+  const g3=(f)=>[f(A),f(Lg),f(Sh)];const nets=[A.net,Lg.net,Sh.net];
+  rowv('Initial capital',[cap]);
+  rowv('Open PnL',[K.open?K.open.pnl:0,K.open?pr(K.open.pnl):0]);
+  rowv('Net profit',[A.net,pr(A.net),Lg.net,pr(Lg.net),Sh.net,pr(Sh.net)]);
+  rowv('Gross profit',[A.gp,pr(A.gp),Lg.gp,pr(Lg.gp),Sh.gp,pr(Sh.gp)]);
+  rowv('Gross loss',[A.gl,pr(A.gl),Lg.gl,pr(Lg.gl),Sh.gl,pr(Sh.gl)]);
+  rowv('Expectancy',[A.exp,null,Lg.exp,null,Sh.exp]);
+  rowv('Commission paid',[A.comm,null,Lg.comm,null,Sh.comm]);
+  rowv('Buy and hold PnL',[K.bh,K.bhp]);
+  rowv('Buy and hold % gain',[null,K.bhp]);
+  rowv('Strategy outperformance',[A.net-K.bh,pr(A.net)-K.bhp]);
+  rowv('Max contracts held',[A.maxQty,null,Lg.maxQty,null,Sh.maxQty]);
+  rowv('Annualized return (CAGR)',[null,K.cagr(A.net),null,K.cagr(Lg.net),null,K.cagr(Sh.net)]);
+  rowv('Return on initial capital',[null,pr(A.net),null,pr(Lg.net),null,pr(Sh.net)]);
+  rowv('Account size required',[K.acct]);
+  rowv('Return on account size required',[null,K.acct>0?A.net/K.acct*100:NaN,null,K.acct>0?Lg.net/K.acct*100:NaN,null,K.acct>0?Sh.net/K.acct*100:NaN]);
+  rowv('Average margin used',[K.avgMargin]);
+  rowv('Max margin used',[K.maxMargin]);
+  rowv('Margin efficiency',[K.avgMargin>0?A.net/K.avgMargin:NaN,null,K.avgMargin>0?Lg.net/K.avgMargin:NaN,null,K.avgMargin>0?Sh.net/K.avgMargin:NaN]);
+  rowv('Total liquidated volume',[0,null,0,null,0]);
+  rowv('Largest liquidated volume',[0,null,0,null,0]);
+  rowv('Average run-up duration (close-to-close)',[Math.round(K.cy.ruDur)+' days']);
+  rowv('Average run-up (close-to-close)',[K.cy.ruAvg,pr(K.cy.ruAvg)]);
+  rowv('Max run-up (close-to-close)',[K.cy.ruMax,pr(K.cy.ruMax)]);
+  rowv('Max run-up (intrabar)',[K.iru,pr(K.iru)]);
+  rowv('Max run-up as % of initial capital (intrabar)',[null,pr(K.iru)]);
+  rowv('Average drawdown duration (close-to-close)',[Math.round(K.cy.ddDur)+' days']);
+  rowv('Average drawdown (close-to-close)',[K.cy.ddAvg,pr(K.cy.ddAvg)]);
+  rowv('Return of max drawdown',[K.idd>0?A.net/K.idd:NaN,null,K.idd>0?Lg.net/K.idd:NaN,null,K.idd>0?Sh.net/K.idd:NaN]);
+  rowv('Max drawdown (close-to-close)',[K.cy.ddMax,pr(K.cy.ddMax)]);
+  rowv('Max drawdown (intrabar)',[K.idd,pr(K.idd)]);
+  rowv('Max drawdown as % of initial capital (intrabar)',[null,pr(K.idd)]);
+  rowv('Net PnL as % of largest loss',[null,A.maxL>0?A.net/A.maxL*100:NaN,null,Lg.maxL>0?Lg.net/Lg.maxL*100:NaN,null,Sh.maxL>0?Sh.net/Sh.maxL*100:NaN]);
+  rowv('Largest profit as % of gross profit',[null,A.gp>0?A.maxW/A.gp*100:NaN,null,Lg.gp>0?Lg.maxW/Lg.gp*100:NaN,null,Sh.gp>0?Sh.maxW/Sh.gp*100:NaN]);
+  rowv('Largest loss as % of gross loss',[null,A.gl>0?A.maxL/A.gl*100:NaN,null,Lg.gl>0?Lg.maxL/Lg.gl*100:NaN,null,Sh.gl>0?Sh.maxL/Sh.gl*100:NaN])}
+ /* ---- Trades analysis ---- */
+ const ta=sheet('Trades analysis',{widths:[30.8,8.8,6.8,9.8,7.8,10.8,8.8],freeze:'A2'});
+ {const R=ta.rows;R[0]=['','All USD','All %','Long USD','Long %','Short USD','Short %'].map(x=>x?C(x,'b'):null);
+  const rowv=(lab,a)=>R.push([lab].concat(a.map((v,i)=>v==null||(typeof v==='number'&&!fin(v))?null:(i%2===1?C(r2(v),'n2'):(Number.isInteger(v)?v:r3(v))))));
+  const op=(d)=>K.open&&K.open.dir===d?1:0,pr=v=>fin(v)?r2(v/cap*100):null;
+  rowv('Total open trades',[K.open?1:0,null,op(1),null,op(-1)]);
+  rowv('Total trades',[A.n,null,Lg.n,null,Sh.n]);rowv('Total winners',[A.w,null,Lg.w,null,Sh.w]);rowv('Total losers',[A.l,null,Lg.l,null,Sh.l]);rowv('Even trades',[A.e,null,Lg.e,null,Sh.e]);
+  rowv('Percent profitable',[null,A.wr,null,Lg.wr,null,Sh.wr]);
+  rowv('Expectancy',[r2(A.exp),A.expP,r2(Lg.exp),Lg.expP,r2(Sh.exp),Sh.expP]);
+  rowv('Average profit',[r2(A.avgW),A.avgWp,r2(Lg.avgW),Lg.avgWp,r2(Sh.avgW),Sh.avgWp]);
+  rowv('Average loss',[r2(A.avgL),A.avgLp,r2(Lg.avgL),Lg.avgLp,r2(Sh.avgL),Sh.avgLp]);
+  rowv('Average profit / average loss',[r3(A.rat),null,r3(Lg.rat),null,r3(Sh.rat)]);
+  rowv('Largest profit',[r2(A.maxW),null,r2(Lg.maxW),null,r2(Sh.maxW)]);rowv('Largest profit %',[null,A.maxWp,null,Lg.maxWp,null,Sh.maxWp]);
+  rowv('Largest loss',[r2(A.maxL),null,r2(Lg.maxL),null,r2(Sh.maxL)]);rowv('Largest loss %',[null,A.maxLp,null,Lg.maxLp,null,Sh.maxLp]);
+  rowv('Outliers',[A.out.n,null,Lg.out.n,null,Sh.out.n]);
+  rowv('Outliers P&L',[r2(A.out.p),pr(A.out.p),r2(Lg.out.p),pr(Lg.out.p),r2(Sh.out.p),pr(Sh.out.p)]);
+  rowv('Average bars in trades',[Math.round(A.barsAvg),null,Math.round(Lg.barsAvg),null,Math.round(Sh.barsAvg)]);
+  rowv('Average bars in winners',[Math.round(A.barsWAvg),null,Math.round(Lg.barsWAvg),null,Math.round(Sh.barsWAvg)]);
+  rowv('Average bars in losers',[Math.round(A.barsLAvg),null,Math.round(Lg.barsLAvg),null,Math.round(Sh.barsLAvg)])}
+ /* ---- Risk-adjusted ---- */
+ const ra=sheet('Risk-adjusted performance',{widths:[24,8.8,6.8,9.8,7.8,10.8,8.8],freeze:'A2'});
+ {const R=ra.rows;R[0]=['','All USD','All %','Long USD','Long %','Short USD','Short %'].map(x=>x?C(x,'b'):null);
+  const n=v=>fin(v)?r3(v):null,pf=v=>fin(v)?r3(v):null;
+  R.push(['Sharpe ratio',n(K.sharpe)]);R.push(['Sortino ratio',n(K.sortino)]);R.push(['Profit factor',pf(A.pf),null,pf(Lg.pf),null,pf(Sh.pf)]);R.push(['Margin calls',0,null,0,null,0])}
+ /* ---- Trades ---- */
+ const tr=sheet('Trades',{widths:[13.8,11.8,17.8,16,10.8,11.8,13.8,12.8,9.8,13,17,17,17,17,17,17,14],freeze:'A2'});
+ {const R=tr.rows;R[0]=['Trade number','Type','Date and time','Signal','Price USD','Size (qty)','Size (value)','Net PnL USD','Return %','Commission USD','Favorable excursion USD','Favorable excursion %','Adverse excursion USD','Adverse excursion %','Cumulative PnL USD','Cumulative PnL %','Duration (bars)'].map(x=>C(x,'b'));
+  let cum=0;for(const x of Tn){cum+=x.pnl;const side=x.dir>0?'long':'short',val=x.val,fe=x.ru,ae=-x.dd,common=[x.n];
+   const tail=[x.qty,r2(val),r2(x.pnl),r2(x.ret),r2(x.comm),r2(fe),r2(fe/val*100),r2(ae),r2(ae/val*100),r2(cum),r2(cum/cap*100),x.nb];
+   R.push([x.n,'Exit '+side,D(x.tOut),String(x.xid||x.reason||''),r3(x.exit),tail[0],tail[1],tail[2],C(tail[3],'n2'),tail[4],tail[5],C(tail[6],'n2'),tail[7],C(tail[8],'n2'),tail[9],C(tail[10],'n2'),tail[11]]);
+   R.push([x.n,'Entry '+side,D(x.tIn),String(x.id||(x.dir>0?'Long':'Short')),r3(x.entry),tail[0],tail[1],tail[2],C(tail[3],'n2'),tail[4],tail[5],C(tail[6],'n2'),tail[7],C(tail[8],'n2'),tail[9],C(tail[10],'n2'),tail[11]])}}
+ /* ---- Properties ---- */
+ const pp=sheet('Properties',{widths:[27.8,40.8],freeze:'A2'});
+ {const R=pp.rows;R[0]=[C('name','b'),C('value','b')];(env.props||[]).forEach(p=>R.push([String(p[0]),String(p[1])]))}
+ /* ---- Chi tiết + Báo cáo theo kỳ ---- */
+ const kinds=[['Tuan','TUẦN',t=>{const w=isoWk(t);return{k:w.y+'-W'+pad(w.w),from:w.mon,to:w.mon+6}}],['Thang','THÁNG',t=>{const d=new Date(t);return{k:lMon(t),from:xsd(d.getFullYear(),d.getMonth(),1),to:xsd(d.getFullYear(),d.getMonth()+1,0)}}],['Nam','NĂM',t=>{const y=new Date(t).getFullYear();return{k:String(y),from:xsd(y,0,1),to:xsd(y,11,31)}}]];
+ const byExit=Tn.slice().sort((a,b)=>a.tOut-b.tOut);const nT=byExit.length;
+ const fmtP={usd:'usd2',pct:'pct1'};
+ const monthMap=new Map(F.monthly.map(a=>[a.key,a]));
+ const rep={},det={};
+ for(const[kn,ku,fn_]of kinds){
+  const d=sheet('Chi tiet '+kn,{widths:[17,21,12,23,29,28,22,23,29],freeze:'D3',rowH:{1:17,2:36}});const R=d.rows;
+  R[0]=[C('CHI TIẾT '+ku+' – P&L đã chốt theo từng lệnh ('+fmtInt(qty)+' hợp đồng)','h13')];
+  R[1]=['Kỳ','Ngày đóng','Mã lệnh','P&L đã chốt (USD)','P&L lũy kế trong kỳ (USD)','Đỉnh P&L trong kỳ (USD)','Sụt giảm (USD)','Vốn tại đỉnh (USD)','Sụt giảm / vốn tại đỉnh'].map(x=>C(x,'th'));
+  const per=new Map();let prevK=null,cum=0,pkv=0;
+  byExit.forEach((x,i)=>{const p=fn_(x.tOut),r=i+3;if(p.k===prevK){cum+=x.pnl;pkv=Math.max(pkv,cum)}else{cum=x.pnl;pkv=Math.max(0,cum)}prevK=p.k;const dd=pkv-cum,h=ft.cap+pkv;
+   let e=per.get(p.k);if(!e){e={k:p.k,from:p.from,to:p.to,n:0,sum:0,mdd:-Infinity};per.set(p.k,e)}e.n++;e.sum+=x.pnl;e.mdd=Math.max(e.mdd,dd);
+   R.push([C(p.k,cs('gen')),D(x.tOut,cs('dt')),C(x.n,cs('int')),C(r2(x.pnl),cs('usd2')),C(r2(cum),cs('usd2'),'IF(A'+r+'=A'+(r-1)+',E'+(r-1)+'+D'+r+',D'+r+')'),C(r2(pkv),cs('usd2'),'IF(A'+r+'=A'+(r-1)+',MAX(F'+(r-1)+',E'+r+'),MAX(0,E'+r+'))'),C(r2(dd),cs('usd2'),'F'+r+'-E'+r),C(r2(h),cs('usd2'),SET+'$B$4+F'+r),C(dd/h,cs('pct2'),'IFERROR(G'+r+'/H'+r+',0)')])});
+  det[kn]=d;
+  const r=sheet('Bao cao '+kn,{widths:kn==='Tuan'?[17,14,14,10,20,22,14,14]:kn==='Thang'?[17,14,14,10,20,22,13,13,18,26,22,16]:[17,14,14,10,20,22,14,14,20],freeze:'D4',rowH:{1:30,2:30,3:36}});
+  const ncol=kn==='Tuan'?8:kn==='Thang'?12:9,lastCol=colL(ncol-1);
+  r.rows[0]=[C('BÁO CÁO LỢI NHUẬN & SỤT GIẢM - '+ku,'title')];r.merges.push('A1:'+lastCol+'1');
+  r.rows[1]=[C('Theo ngày đóng lệnh; drawdown chỉ dựa trên P&L đã chốt, đặt lại đỉnh tại đầu mỗi kỳ. Quỹ FTMO '+sz+'k, '+fmtInt(qty)+' hợp đồng/lệnh.'+(kn==='Tuan'?' Tuần ISO: Thứ Hai đến Chủ Nhật.':''),'sub')];r.merges.push('A2:'+lastCol+'2');
+  const hdr=['Kỳ','Từ ngày','Đến ngày','Số lệnh','Lợi nhuận (USD)','Drawdown tối đa (USD)','% LN / vốn '+sz+'k','% DD / vốn '+sz+'k'];if(kn!=='Tuan')hdr.push('LN quy đổi (VND)');if(kn==='Thang')hdr.push('Đánh giá tháng','Thi FTMO bắt đầu tháng này','Ngày kết thúc thi');
+  r.rows[2]=hdr.map(x=>C(x,'th'));
+  const last=nT+2,rng=c=>"'Chi tiet "+kn+"'!$"+c+'$3:$'+c+'$'+last;let i=0;const dN=per.size;
+  for(const e of per.values()){const rr=4+i++,vnd=e.sum*ft.vnd;
+   const row=[C(e.k,cs('gen')),C(e.from,cs('d')),C(e.to,cs('d')),C(e.n,cs('gen'),'COUNTIF('+rng('A')+',A'+rr+')'),C(r2(e.sum),cs('usd2'),'SUMIF('+rng('A')+',A'+rr+','+rng('D')+')'),C(r2(e.mdd),cs('usd2'),'_xlfn.MAXIFS('+rng('G')+','+rng('A')+',A'+rr+')'),C(e.sum/ft.cap,cs('pct1'),'E'+rr+'/'+SET+'$B$4'),C(e.mdd/ft.cap,cs('pct1'),'F'+rr+'/'+SET+'$B$4')];
+   e.g=e.sum/ft.cap;e.h=e.mdd/ft.cap;
+   if(kn!=='Tuan')row.push(C(Math.round(vnd),cs('vnd'),'E'+rr+'*'+SET+'$B$11'));
+   if(kn==='Thang'){const t1=r2(ft.tgt1*100),t2=r2(ft.tgt2*100),mxp=r2(ft.mx*100);
+    const ev=e.h>=ft.mx?'DD ≥'+mxp+'% – nguy cơ tạch':e.g>=ft.tgt1?'≥'+t1+'% – đủ mục tiêu V1':e.g>=ft.tgt2?'≥'+t2+'% – đủ mục tiêu V2':e.sum>=0?'Dương nhẹ':'Âm';
+    row.push(C(ev,cs('gen'),'IF(H'+rr+'>='+SET+'$B$9,"DD ≥'+mxp+'% – nguy cơ tạch",IF(G'+rr+'>='+SET+'$B$6,"≥'+t1+'% – đủ mục tiêu V1",IF(G'+rr+'>='+SET+'$B$7,"≥'+t2+'% – đủ mục tiêu V2",IF(E'+rr+'>=0,"Dương nhẹ","Âm"))))'));
+    const m=monthMap.get(e.k),nm=F.monthly.length+3;
+    row.push(C(m?m.fin:'Không có lệnh',cs('gen'),'IFERROR(INDEX(\'FTMO theo thang\'!$Q$4:$Q$200,MATCH(A'+rr+',\'FTMO theo thang\'!$A$4:$A$200,0)),"Không có lệnh")'));
+    row.push(m&&m.finEnd!==''?C(xs(m.finEnd),cs('dt'),'IFERROR(INDEX(\'FTMO theo thang\'!$R$4:$R$200,MATCH(A'+rr+',\'FTMO theo thang\'!$A$4:$A$200,0)),"")'):C('',cs('dt'),'IFERROR(INDEX(\'FTMO theo thang\'!$R$4:$R$200,MATCH(A'+rr+',\'FTMO theo thang\'!$A$4:$A$200,0)),"")'))}
+   r.rows.push(row)}
+  const e0=4,e1=3+dN,vals=[...per.values()];
+  r.n=dN;r.autofilter=null;
+  if(kn==='Thang'){
+   const rt=e1+1,sum=vals.reduce((s,e)=>s+e.sum,0),mdd=Math.max(...vals.map(e=>e.mdd)),avg=vals.reduce((s,e)=>s+e.g,0)/dN,mh=Math.max(...vals.map(e=>e.h));
+   r.rows.push([C('TỔNG / TB','tot'),null,null,C(vals.reduce((s,e)=>s+e.n,0),'tot','SUM(D'+e0+':D'+e1+')'),C(r2(sum),'tot|usd2','SUM(E'+e0+':E'+e1+')'),C(r2(mdd),'tot|usd2','MAX(F'+e0+':F'+e1+')'),C(avg,'tot|pct1','AVERAGE(G'+e0+':G'+e1+')'),C(mh,'tot|pct1','MAX(H'+e0+':H'+e1+')'),C(Math.round(sum*ft.vnd),'tot|vnd','SUM(I'+e0+':I'+e1+')'),C('TB % LN/tháng (G) · DD tháng lớn nhất (H)','tot')]);
+   r.rows.push([C('THỐNG KÊ THÁNG','h13')]);const sr=rt+2;
+   const nWin=vals.filter(e=>e.sum>0).length,nLoss=vals.filter(e=>e.sum<0).length;
+   const st=[['Số tháng có lệnh',dN,'COUNTA(A'+e0+':A'+e1+')','int'],['Số tháng lãi',nWin,'COUNTIF(E'+e0+':E'+e1+',">0")','int'],['Số tháng lỗ',nLoss,'COUNTIF(E'+e0+':E'+e1+',"<0")','int'],['Tỷ lệ tháng lãi',nWin/dN,'E'+(sr+1)+'/E'+sr,'pct1'],['Số tháng đạt ≥'+r2(ft.tgt1*100)+'% (đủ V1 trong 1 tháng)',vals.filter(e=>e.g>=ft.tgt1).length,'COUNTIF(G'+e0+':G'+e1+',">="&'+SET+'$B$6)','int'],['Số tháng đạt ≥'+r2(ft.tgt2*100)+'% (đủ V2 trong 1 tháng)',vals.filter(e=>e.g>=ft.tgt2).length,'COUNTIF(G'+e0+':G'+e1+',">="&'+SET+'$B$7)','int'],['Số tháng DD trong tháng ≥'+r2(ft.mx*100)+'% (chạm Max Loss)',vals.filter(e=>e.h>=ft.mx).length,'COUNTIF(H'+e0+':H'+e1+',">="&'+SET+'$B$9)','int'],['Tháng lãi nhất (USD)',r2(Math.max(...vals.map(e=>e.sum))),'MAX(E'+e0+':E'+e1+')','usd2'],['Tháng lỗ nhất (USD)',r2(Math.min(...vals.map(e=>e.sum))),'MIN(E'+e0+':E'+e1+')','usd2']];
+   st.forEach((x,j)=>{const row=[C(x[0],cs('gen','left')),null,null,null,C(x[1],cs(x[3],'center',1),x[2])];r.rows.push(row);r.merges.push('A'+(sr+j)+':D'+(sr+j))});
+   r.cf.push({sqref:'E'+e0+':E'+e1,type:'cellIs',op:'lessThan',formula:'0',dxf:3});
+   for(const[c0,dx]of[['K',0]])r.cf.push({sqref:'K'+e0+':K'+e1,expr:'LEFT(K'+e0+',4)="PASS"',dxf:0},{sqref:'K'+e0+':K'+e1,expr:'LEFT(K'+e0+',4)="TẠCH"',dxf:1},{sqref:'K'+e0+':K'+e1,expr:'LEFT(K'+e0+',4)="CHƯA"',dxf:2});
+   r.filter='A3:'+lastCol+(sr+st.length-1)}
+  else r.filter='A3:'+lastCol+e1;
+  rep[kn]=r}
+ /* ---- FTMO theo thang / lien tuc ---- */
+ const ftSheet=(name,title,sub,list)=>{const s=sheet(name,{widths:[12,18,12,18,16,10,9,9,15,12,18,16,10,9,9,15,20,16,14],freeze:'C4',rowH:{1:30,2:30,3:36}});
+  s.rows[0]=[C(title,'title')];s.merges.push('A1:S1');s.rows[1]=[C(sub,'sub')];s.merges.push('A2:S2');
+  s.rows[2]=['Kỳ / Lần','Ngày bắt đầu','V1 kết quả','V1 lý do','V1 ngày kết thúc','V1 số ngày lịch','V1 số lệnh','V1 ngày GD','V1 equity thấp nhất','V2 kết quả','V2 lý do','V2 ngày kết thúc','V2 số ngày lịch','V2 số lệnh','V2 ngày GD','V2 equity thấp nhất','KẾT QUẢ CUỐI','Ngày kết thúc thi','Tổng ngày đến khi pass 2 vòng'].map(x=>C(x,'th'));
+  list.forEach((a,i)=>{const r=4+i,a1=a.r1,a2=a.r2,c=cs('gen');
+   const dt=ms=>C(xs(ms),cs('dt')),F1=Math.floor(xs(a1.end))-Math.floor(xs(a.start));
+   s.rows.push([C(/^\d+$/.test(a.key)?Number(a.key):a.key,c),dt(a.start),C(a1.res,c),C(a1.why,c),dt(a1.end),C(F1,c,'INT(E'+r+')-INT(B'+r+')'),C(a1.n,c),C(a1.days,c),C(r2(a1.minEq),cs('usd0')),
+    C(a2?a2.res:'–',c),C(a2?a2.why:'–',c),a2?dt(a2.end):null,a2?C(Math.floor(xs(a2.end))-Math.floor(xs(a1.end)),c,'INT(L'+r+')-INT(E'+r+')'):null,a2?C(a2.n,c):null,a2?C(a2.days,c):null,a2?C(r2(a2.minEq),cs('usd0')):null,
+    C(a.fin,cs('gen','center',1),'IF(C'+r+'="TẠCH","TẠCH VÒNG 1",IF(C'+r+'="ĐANG CHẠY","CHƯA XONG",IF(J'+r+'="PASS","PASS CẢ 2 VÒNG",IF(J'+r+'="TẠCH","TẠCH VÒNG 2","CHƯA XONG"))))'),
+    C(a.finEnd===''?'':xs(a.finEnd),cs('dt'),'IF(Q'+r+'="CHƯA XONG","",IF(C'+r+'="TẠCH",E'+r+',L'+r+'))'),
+    C(a.totDays,c,'IF(Q'+r+'="PASS CẢ 2 VÒNG",INT(L'+r+')-INT(B'+r+'),"")')])});
+  const e1=3+list.length;s.n=list.length;s.filter='A3:S'+e1;
+  for(const col of['C','J','Q'])s.cf.push({sqref:col+'4:'+col+e1,expr:'LEFT('+col+'4,4)="PASS"',dxf:0},{sqref:col+'4:'+col+e1,expr:'LEFT('+col+'4,4)="TẠCH"',dxf:1},{sqref:col+'4:'+col+e1,expr:'OR(LEFT('+col+'4,4)="CHƯA",LEFT('+col+'4,4)="ĐANG")',dxf:2});
+  return s};
+ const rule='V1: +'+r2(ft.tgt1*100)+'% · V2: +'+r2(ft.tgt2*100)+'% · Max Loss '+r2(ft.mx*100)+'% · Daily '+r2(ft.dly*100)+'% · ≥'+ft.minDays+' ngày GD.';
+ const sM=ftSheet('FTMO theo thang','KIỂM TRA PASS / TẠCH QUỸ FTMO 2-STEP '+sz+'K – BẮT ĐẦU THI VÀO ĐẦU MỖI THÁNG','Mỗi dòng = mua 1 challenge mới và vào lệnh từ lệnh đầu tiên của tháng (theo ngày vào lệnh). '+rule,F.monthly);
+ const sC=ftSheet('FTMO lien tuc','KIỂM TRA PASS / TẠCH QUỸ FTMO – THI LIÊN TỤC (TẠCH/PASS XONG LÀ MUA LẠI NGAY)','Lần thi sau bắt đầu ở lệnh kế tiếp ngay sau khi lần trước kết thúc (tạch hoặc pass cả 2 vòng). Dùng để ước tính số lần mua challenge và chi phí phí thi. '+rule,F.cont);
+ /* ---- Tong hop FTMO ---- */
+ const tong=sheet('Tong hop FTMO',{widths:[44,16,16,16,16,16],rowH:{1:40,2:30}});
+ {const R=tong.rows,nm=F.monthly.length,nc=F.cont.length,M='\'FTMO theo thang\'!',Cn='\'FTMO lien tuc\'!',m1=3+nm,c1=3+nc;
+  const cnt=(lst,f)=>lst.filter(f).length,mm=F.monthly,cc=F.cont;
+  R[0]=[C('TỔNG HỢP KHẢ NĂNG PASS QUỸ FTMO 2-STEP '+sz+'K – '+tn.toUpperCase(),'title')];tong.merges.push('A1:F1');
+  R[1]=[C('Backtest '+sym+' '+tfl+', '+fmtInt(qty)+' hợp đồng/lệnh, '+rangeTxt+'. Chi tiết luật & giả định: sheet Thiet lap FTMO. Kết quả lịch sử, không đảm bảo tương lai.','sub')];tong.merges.push('A2:F2');
+  const sec=(r,t)=>{R[r-1]=[C(t,'sec')];tong.merges.push('A'+r+':C'+r);tong.rowH[r]=17};
+  const line=(r,lab,v,fmt,f)=>{R[r-1]=[C(lab,cs('gen','left')),C(v,cs(fmt,'center',1),f)];tong.merges.push('B'+r+':C'+r);tong.rowH[r]=15.5};
+  sec(4,'A. THI VÀO ĐẦU MỖI THÁNG (sheet FTMO theo thang)');
+  const pass2=mm.filter(a=>a.fin==='PASS CẢ 2 VÒNG'),run1=cnt(mm,a=>a.r1.res==='ĐANG CHẠY'),chua=cnt(mm,a=>a.fin==='CHƯA XONG');
+  const dv=(a,b)=>b>0?a/b:'-';
+  line(5,'Số tháng thử',nm,'int','COUNTA('+M+'$A$4:$A$'+m1+')');
+  line(6,'PASS cả 2 vòng',pass2.length,'int','COUNTIF('+M+'$Q$4:$Q$'+m1+',"PASS CẢ 2 VÒNG")');
+  line(7,'TẠCH vòng 1',cnt(mm,a=>a.fin==='TẠCH VÒNG 1'),'int','COUNTIF('+M+'$Q$4:$Q$'+m1+',"TẠCH VÒNG 1")');
+  line(8,'TẠCH vòng 2',cnt(mm,a=>a.fin==='TẠCH VÒNG 2'),'int','COUNTIF('+M+'$Q$4:$Q$'+m1+',"TẠCH VÒNG 2")');
+  line(9,'Chưa xong (hết dữ liệu)',chua,'int','COUNTIF('+M+'$Q$4:$Q$'+m1+',"CHƯA XONG")');
+  line(10,'Tỷ lệ pass vòng 1',dv(cnt(mm,a=>a.r1.res==='PASS'),nm-run1),'pct1','IFERROR(COUNTIF('+M+'$C$4:$C$'+m1+',"PASS")/(B5-COUNTIF('+M+'$C$4:$C$'+m1+',"ĐANG CHẠY")),"-")');
+  line(11,'Tỷ lệ pass cả 2 vòng (không tính chưa xong)',dv(pass2.length,nm-chua),'pct1','IFERROR(B6/(B5-B9),"-")');
+  const days=pass2.map(a=>a.totDays);
+  line(12,'Thời gian TB đến khi pass 2 vòng (ngày)',days.length?days.reduce((s,x)=>s+x,0)/days.length:'-','int','IFERROR(AVERAGE('+M+'$S$4:$S$'+m1+'),"-")');
+  line(13,'Nhanh nhất (ngày)',days.length?Math.min(...days):'-','int','IF(COUNT('+M+'$S$4:$S$'+m1+')=0,"-",MIN('+M+'$S$4:$S$'+m1+'))');
+  line(14,'Chậm nhất (ngày)',days.length?Math.max(...days):'-','int','IF(COUNT('+M+'$S$4:$S$'+m1+')=0,"-",MAX('+M+'$S$4:$S$'+m1+'))');
+  const cr=(lst,w)=>cnt(lst,a=>a.r1.why===w)+cnt(lst,a=>a.r2&&a.r2.why===w);
+  line(15,'Số lần tạch do '+cfg.whyMax,cr(mm,cfg.whyMax),'int','COUNTIF('+M+'$D$4:$D$'+m1+',"'+cfg.whyMax+'")+COUNTIF('+M+'$K$4:$K$'+m1+',"'+cfg.whyMax+'")');
+  line(16,'Số lần tạch do '+cfg.whyDay,cr(mm,cfg.whyDay),'int','COUNTIF('+M+'$D$4:$D$'+m1+',"'+cfg.whyDay+'")+COUNTIF('+M+'$K$4:$K$'+m1+',"'+cfg.whyDay+'")');
+  sec(18,'B. THI LIÊN TỤC – TẠCH LÀ MUA LẠI (sheet FTMO lien tuc)');
+  const p2c=cnt(cc,a=>a.fin==='PASS CẢ 2 VÒNG'),t1=cnt(cc,a=>a.fin==='TẠCH VÒNG 1'),t2=cnt(cc,a=>a.fin==='TẠCH VÒNG 2'),chc=cnt(cc,a=>a.fin==='CHƯA XONG');
+  line(19,'Tổng số lần mua challenge',nc,'int','COUNTA('+Cn+'$A$4:$A$'+c1+')');
+  line(20,'PASS cả 2 vòng',p2c,'int','COUNTIF('+Cn+'$Q$4:$Q$'+c1+',"PASS CẢ 2 VÒNG")');
+  line(21,'TẠCH vòng 1',t1,'int','COUNTIF('+Cn+'$Q$4:$Q$'+c1+',"TẠCH VÒNG 1")');
+  line(22,'TẠCH vòng 2',t2,'int','COUNTIF('+Cn+'$Q$4:$Q$'+c1+',"TẠCH VÒNG 2")');
+  line(23,'Chưa xong',chc,'int','COUNTIF('+Cn+'$Q$4:$Q$'+c1+',"CHƯA XONG")');
+  line(24,'Tỷ lệ pass',dv(p2c,nc-chc),'pct1','IFERROR(B20/(B19-B23),"-")');
+  line(25,'Phí mất do tạch (EUR, phí pass được hoàn)',(t1+t2)*ft.fee,'eur','(B21+B22)*'+SET+'$B$12');
+  line(26,'Số lần mua TB để có 1 tài khoản funded',p2c>0?(nc-chc)/p2c:'-','n1','IFERROR((B19-B23)/B20,"-")');
+  sec(28,'C. RỦI RO CHIẾN LƯỢC VỚI '+fmtInt(qty)+' HỢP ĐỒNG / QUỸ '+sz+'K');
+  const al=A.avgL,aw=A.avgW;
+  line(29,'Rủi ro mỗi lệnh thua (TB, USD)',r2(al),'usd0',"'Trades analysis'!B10");
+  line(30,'Rủi ro mỗi lệnh (% vốn)',al/ft.cap,'pct1',"'Trades analysis'!B10/"+SET+'$B$4');
+  line(31,'Lợi nhuận mỗi lệnh thắng (TB, USD)',r2(aw),'usd0',"'Trades analysis'!B9");
+  line(32,'Số lệnh thua liên tiếp là chạm Max Loss '+r2(ft.mx*100)+'%',al>0?Math.ceil(ft.cap*ft.mx/al):'-','int','IFERROR(ROUNDUP('+SET+'$B$4*'+SET+"$B$9/'Trades analysis'!B10,0),\"-\")");
+  line(33,'Chuỗi thua dài nhất trong backtest (lệnh)',A.ml,'int');
+  line(34,'Tỷ lệ thắng (%)',A.wr/100,'pct1',"'Trades analysis'!C7/100");
+  line(35,'Số lệnh thắng cần để đạt V1 (+'+r2(ft.tgt1*100)+'%)',aw>0?Math.ceil(ft.cap*ft.tgt1/aw):'-','int','IFERROR(ROUNDUP('+SET+'$B$4*'+SET+"$B$6/'Trades analysis'!B9,0),\"-\")");
+  line(36,'Max drawdown toàn kỳ (đóng lệnh, USD)',r2(K.cy.ddMax),'usd0','Performance!B30');
+  line(37,'Max drawdown toàn kỳ / vốn '+sz+'k',K.cy.ddMax/ft.cap,'pct1','Performance!B30/'+SET+'$B$4');
+  sec(39,'D. THEO NĂM (thi vào đầu mỗi tháng)');tong.merges.pop();tong.merges.push('A39:F39');
+  R[39]=['Năm','Số tháng thử','PASS 2 vòng','TẠCH V1','TẠCH V2','Tỷ lệ pass'].map(x=>C(x,'th2'));tong.rowH[40]=17;
+  const yrs=[...new Set(mm.map(a=>a.key.slice(0,4)))].sort();
+  yrs.forEach((y,i)=>{const r=41+i,l=mm.filter(a=>a.key.startsWith(y)),p=cnt(l,a=>a.fin==='PASS CẢ 2 VÒNG'),a1=cnt(l,a=>a.fin==='TẠCH VÒNG 1'),a2=cnt(l,a=>a.fin==='TẠCH VÒNG 2');
+   const q=(c)=>'COUNTIFS('+M+'$A$4:$A$'+m1+',A'+r+'&"*",'+M+'$Q$4:$Q$'+m1+',"'+c+'")';
+   R[r-1]=[C(y,cs('gen')),C(l.length,cs('gen'),'COUNTIF('+M+'$A$4:$A$'+m1+',A'+r+'&"*")'),C(p,cs('gen'),q('PASS CẢ 2 VÒNG')),C(a1,cs('gen'),q('TẠCH VÒNG 1')),C(a2,cs('gen'),q('TẠCH VÒNG 2')),C(dv(p,p+a1+a2),cs('pct1'),'IFERROR(C'+r+'/(C'+r+'+D'+r+'+E'+r+'),"-")')]});
+  const sr=41+yrs.length+1;R[sr-1]=[C('Nguồn luật: FTMO 2-Step Trading Objectives – https://ftmo.com/en/2-step-challenge/ (đối chiếu với trang FTMO trước khi dùng).','src')];tong.merges.push('A'+sr+':F'+sr);
+  tong.cf=[]}
+ tong.tab='FF92D050';rep.Thang.tab='FF92D050';sM.tab='FF92D050';
+ const order=[tong,sheets[0],perf,ta,ra,tr,pp,rep.Tuan,det.Tuan,rep.Thang,det.Thang,rep.Nam,det.Nam,sM,sC];
+ return{sheets:order,ftmo:F,calc:K}}
+function fmtInt(v){return Number(v).toLocaleString('en-US',{maximumFractionDigits:0})}
+
+/* ---------- hiển thị giá trị ô (panel) ---------- */
+function dispSerial(v,withTime){const ms=Math.round((v-25569)*864e5),d=new Date(ms);const s=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());return withTime?s+' '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes()):s}
+function disp(c){if(c==null)return{t:'',c:''};const o=typeof c==='object'?c:{v:c};let v=o.v;if(v==null||v==='')return{t:'',c:''};if(typeof v==='string')return{t:v,c:''};if(typeof v==='boolean')return{t:v?'TRUE':'FALSE',c:''};if(!fin(v))return{t:'—',c:''};
+ const sp=ST[o.s]||{},f=sp.fmt||'gen',lc=v<0?'neg':'';const grp=(x,d)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+ switch(f){case'dt':return{t:dispSerial(v,true),c:''};case'd':return{t:dispSerial(v,false),c:''};
+  case'usd2':return{t:(v<0?'($':'$')+grp(Math.abs(v),2)+(v<0?')':''),c:lc};case'usd0':return{t:(v<0?'($':'$')+grp(Math.abs(v),0)+(v<0?')':''),c:lc};
+  case'pct1':return{t:grp(v*100,1)+'%',c:lc};case'pct2':return{t:grp(v*100,2)+'%',c:lc};case'pct0':return{t:grp(v*100,0)+'%',c:''};
+  case'thou':case'vnd':return{t:grp(v,0),c:lc};case'eur':return{t:grp(v,0)+' €',c:''};case'int':return{t:grp(v,0),c:''};case'n1':return{t:grp(v,1),c:lc};case'n2':return{t:grp(v,2),c:lc};case'n3':return{t:grp(v,3),c:lc};
+  default:return{t:Number.isInteger(v)?String(v):String(+v.toFixed(6)),c:v<0?'neg':''}}}
+
+/* ---------- ghi file XLSX (không cần thư viện) ---------- */
+const enc=new TextEncoder();
+let crcT=null;function crc32(u){if(!crcT){crcT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crcT[n]=c>>>0}}let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(files){const parts=[],cen=[];let off=0;const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+ for(const f of files){const nm=enc.encode(f.name),d=f.data,c=crc32(d);
+  const h=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+  parts.push(h,nm,d);
+  cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+  off+=h.length+nm.length+d.length}
+ let cl=0;for(const p of cen)cl+=p.length;
+ const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
+ return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+function toXlsx(sheets){
+ const fonts=[],fills=[],borders=[],numF=[],xfs=[],xmap=new Map();
+ const fk=(sz,b,col)=>{b=b?1:0;const k=sz+'|'+b+'|'+(col||'');let i=fonts.findIndex(x=>x.k===k);if(i<0){i=fonts.length;fonts.push({k,x:'<font>'+(b?'<b/>':'')+'<sz val="'+sz+'"/>'+(col?'<color rgb="'+col+'"/>':'')+'<name val="Calibri"/><family val="2"/></font>'})}return i};
+ const flk=col=>{if(!col)return 0;let i=fills.findIndex(x=>x.k===col);if(i<0){i=fills.length;fills.push({k:col,x:'<fill><patternFill patternType="solid"><fgColor rgb="'+col+'"/><bgColor indexed="64"/></patternFill></fill>'})}return i+2};
+ const bd=()=>{if(!borders.length)borders.push('<border><left style="thin"><color rgb="FFBFC9D4"/></left><right style="thin"><color rgb="FFBFC9D4"/></right><top style="thin"><color rgb="FFBFC9D4"/></top><bottom style="thin"><color rgb="FFBFC9D4"/></bottom><diagonal/></border>');return 1};
+ const builtin={'General':0,'0':1,'0.00':2,'#,##0':3};
+ const nfk=code=>{if(code in builtin)return builtin[code];let i=numF.indexOf(code);if(i<0){i=numF.length;numF.push(code)}return 164+i};
+ const sid=name=>{if(!name||name==='def')return 0;if(xmap.has(name))return xmap.get(name);const sp=ST[name]||{};const id=xfs.length+1;
+  const al=(sp.h||sp.v||sp.wrap)?'<alignment'+(sp.h?' horizontal="'+sp.h+'"':'')+(sp.v?' vertical="'+sp.v+'"':'')+(sp.wrap?' wrapText="1"':'')+'/>':'';
+  const nf=nfk(NF[sp.fmt||'gen']);
+  xfs.push('<xf numFmtId="'+nf+'" fontId="'+fk(sp.sz||12,sp.b,sp.col)+'" fillId="'+flk(sp.fill)+'" borderId="'+(sp.bd?bd():0)+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"'+(al?' applyAlignment="1">'+al+'</xf>':'/>'));xmap.set(name,id);return id};
+ fk(12,0,'');
+ const shX=[],hdrNames=[];
+ sheets.forEach((s,si)=>{const out=['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'];
+  out.push('<sheetPr>'+(s.tab?'<tabColor rgb="'+s.tab+'"/>':'')+'</sheetPr>');
+  let maxC=0;const nr=s.rows.length;for(const r of s.rows)if(r&&r.length>maxC)maxC=r.length;
+  out.push('<dimension ref="A1:'+colL(Math.max(0,maxC-1))+Math.max(1,nr)+'"/>');
+  let pane='';if(s.freeze){const m=/^([A-Z]+)(\d+)$/.exec(s.freeze);let xc=0;for(const ch of m[1])xc=xc*26+ch.charCodeAt(0)-64;xc--;const yr=Number(m[2])-1;pane='<pane'+(xc?' xSplit="'+xc+'"':'')+(yr?' ySplit="'+yr+'"':'')+' topLeftCell="'+s.freeze+'" activePane="'+(xc&&yr?'bottomRight':xc?'topRight':'bottomLeft')+'" state="frozen"/>'}
+  out.push('<sheetViews><sheetView workbookViewId="0"'+(si===0?' tabSelected="1"':'')+' showGridLines="'+(s.noGrid?0:1)+'">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>');
+  if(s.widths.length)out.push('<cols>'+s.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>');
+  out.push('<sheetData>');
+  for(let r=0;r<nr;r++){const row=s.rows[r];const ht=s.rowH[r+1];if(!row&&!ht)continue;out.push('<row r="'+(r+1)+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>');
+   if(row)for(let c=0;c<row.length;c++){let cell=row[c];if(cell==null)continue;const o=typeof cell==='object'?cell:{v:cell};const ref=colL(c)+(r+1),stl=sid(o.s),sa=stl?' s="'+stl+'"':'';let v=o.v;
+    if(o.f){if(typeof v==='string')out.push('<c r="'+ref+'"'+sa+' t="str"><f>'+esc(o.f)+'</f><v>'+esc(v)+'</v></c>');else if(fin(v))out.push('<c r="'+ref+'"'+sa+'><f>'+esc(o.f)+'</f><v>'+v+'</v></c>');else out.push('<c r="'+ref+'"'+sa+'><f>'+esc(o.f)+'</f></c>');continue}
+    if(v==null||v===''&&!o.s){continue}
+    if(typeof v==='number'){if(fin(v))out.push('<c r="'+ref+'"'+sa+'><v>'+v+'</v></c>');else out.push('<c r="'+ref+'"'+sa+'/>')}
+    else if(typeof v==='boolean')out.push('<c r="'+ref+'"'+sa+' t="b"><v>'+(v?1:0)+'</v></c>');
+    else if(v==='')out.push('<c r="'+ref+'"'+sa+'/>');
+    else out.push('<c r="'+ref+'"'+sa+' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>')}
+   out.push('</row>')}
+  out.push('</sheetData>');
+  if(s.filter){out.push('<autoFilter ref="'+s.filter+'"/>');hdrNames.push('<definedName name="_xlnm._FilterDatabase" localSheetId="'+si+'" hidden="1">\''+esc(s.name)+'\'!'+s.filter.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2')+'</definedName>')}
+  if(s.merges.length)out.push('<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>');
+  let pr=1;for(const cf of s.cf){out.push('<conditionalFormatting sqref="'+cf.sqref+'">'+(cf.type==='cellIs'?'<cfRule type="cellIs" dxfId="'+cf.dxf+'" priority="'+(pr++)+'" operator="'+cf.op+'"><formula>'+cf.formula+'</formula></cfRule>':'<cfRule type="expression" dxfId="'+cf.dxf+'" priority="'+(pr++)+'"><formula>'+esc(cf.expr)+'</formula></cfRule>')+'</conditionalFormatting>')}
+  out.push('<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>');shX.push(out.join(''))});
+ const dx=c=>'<dxf><fill><patternFill><bgColor rgb="'+c+'"/></patternFill></fill></dxf>';
+ const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  +(numF.length?'<numFmts count="'+numF.length+'">'+numF.map((c,i)=>'<numFmt numFmtId="'+(164+i)+'" formatCode="'+esc(c)+'"/>').join('')+'</numFmts>':'')
+  +'<fonts count="'+fonts.length+'">'+fonts.map(f=>f.x).join('')+'</fonts><fills count="'+(fills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.map(f=>f.x).join('')+'</fills>'
+  +'<borders count="'+(borders.length+1)+'"><border><left/><right/><top/><bottom/><diagonal/></border>'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  +'<cellXfs count="'+(xfs.length+1)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+  +'<dxfs count="4">'+dx('FFC6EFCE')+dx('FFFFC7CE')+dx('FFFFEB9C')+'<dxf><font><color rgb="FFC00000"/></font></dxf></dxfs></styleSheet>';
+ const wbx='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000"/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(hdrNames.length?'<definedNames>'+hdrNames.join('')+'</definedNames>':'')+'<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+ const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+ const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+ const root='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+ const files=[['[Content_Types].xml',ct],['_rels/.rels',root],['xl/workbook.xml',wbx],['xl/_rels/workbook.xml.rels',rels],['xl/styles.xml',styles]].concat(shX.map((x,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',x]));
+ return zip(files.map(([name,t])=>({name,data:enc.encode(t)})))}
+return{build,toXlsx,disp,calc,ftAll,cycles,lDay,xs,fmtInt,ST,NF,colL}
+})();
+
+/* ---- glue: báo cáo Excel đầy đủ (dùng chung dữ liệu cho panel và file .xlsx) ---- */
+const TFN={'1m':'1 minute','5m':'5 minutes','15m':'15 minutes','30m':'30 minutes','1h':'1 hour','4h':'4 hours','1d':'1 day'};
+function rpFt(){const g=(id,d)=>{const e=$(id),v=e?Number(e.value):NaN;return Number.isFinite(v)?v:d},cap=g('ftSize',100000),t1=g('ftTarget',10)/100;return{cap,tgt1:t1,tgt2:t1/2,dly:g('ftDaily',5)/100,mx:g('ftMax',10)/100,minDays:g('ftDays',4),vnd:26000,fee:cap===100000?540:0}}
+function rpProps(M){const s=sym(),B=S.bars,T=M.all,pr=S.bt&&S.bt.props,P=[];
+ const dt=ms=>RP_enDT(ms);
+ P.push(['Trading range',T.length?dt(Math.min(...T.map(t=>t.tIn)))+' — '+dt(Math.max(...T.map(t=>t.tOut))):'—'],['Backtesting range',dt(B[M.i0].t)+' — '+dt(B[M.i1].t)],['Symbol',s.short+(s.name&&s.name!==s.short?' ('+s.name+')':'')],['Timeframe',TFN[S.tf]||S.tf],['Point value','1'],['Chart type','Candles'],['Currency','USD'],['Tick size',String(Math.pow(10,-s.dec))],['Precision','Default']);
+ if(isPine()&&S.pineMeta&&Array.isArray(S.pineMeta.inputs)){const ov=(S.strat.p&&S.strat.p.inputs)||{};for(const i of S.pineMeta.inputs){const v=ov[i.key]!==undefined?ov[i.key]:i.def;P.push([String(i.key),String(v)])}}
+ else if(S.strat&&S.strat.p){for(const[k,v]of Object.entries(S.strat.p))if(v==null||typeof v!=='object')P.push([k,String(v)])}
+ P.push(['Initial capital',String(M.cap)]);
+ if(pr){P.push(['Default order size',fn(pr.qVal,pr.qVal%1?2:0)+' '+({fixed:'contracts',cash:'USD',percent_of_equity:'% of equity'}[pr.qType]||pr.qType)],['Pyramiding',pr.pyr+' orders']);P.push(['Commission',fn(pr.cVal,pr.cVal%1?3:0)+' '+({percent:'%',cash_per_contract:'USD per contract',cash_per_order:'USD per order'}[pr.cType]||'')],['Slippage',pr.slip+' ticks'])}
+ else P.push(['Default order size',S.risk.risk+'% of equity risked per trade'],['Pyramiding','0 orders'],['Commission','0'],['Slippage','0 ticks']);
+ P.push(['Spread',String(S.risk.spread)],['Bar detalization','Default'],['Script execution','On bar close'],['Long leverage','1x'],['Short leverage','1x'],['Limit order execution','Requested price'],['Order execution delay','Next bar open']);return P}
+function RP_enDT(ms){return new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}
+function rpEnv(){const M=S.met,B=S.bars;if(!S.strat||!S.bt||!M||!B.length)return null;
+ const T=M.all.slice().sort((a,b)=>a.tOut-b.tOut),ms=TFMS[S.tf]||6e4;
+ return{T,cap:M.cap,ms,barsOf:t=>Math.max(0,lowB(B,t.tOut)-lowB(B,t.tIn)),nBars:M.i1-M.i0+1,firstT:B[M.i0].t,lastT:B[M.i1].t,bh:M.bh,bhp:M.bhp,sharpe:M.sharpe,sortino:M.sortino,open:M.open?{pnl:M.open.pnl,dir:M.open.dir}:null,ft:rpFt(),title:stratTitle(),symbol:sym().short,tfLabel:TFL[S.tf]||S.tf,props:rpProps(M),dayOf:pragueDay}}
+function rpGet(){const env=rpEnv();if(!env||!env.T.length)return null;const L=env.T[env.T.length-1],key=[env.T.length,L.tOut,L.pnl,env.cap,env.nBars,env.firstT,env.lastT,JSON.stringify(env.ft),S.tf].join('|');
+ if(!S.rpC||S.rpC.key!==key)S.rpC={key,R:RP.build(env)};return S.rpC.R}
+async function exportXlsx(){if(!S.strat){toast('Hãy thêm chiến lược trước.');return}if(!S.met){toast('Backtest đang tính, thử lại sau giây lát.');return}
+ toast('Đang lập báo cáo Excel…');await new Promise(r=>setTimeout(r,30));
+ try{const R=rpGet();if(!R){toast('Chưa có lệnh đã đóng để xuất báo cáo.');return}
+  const blob=RP.toXlsx(R.sheets),url=URL.createObjectURL(blob),a=document.createElement('a'),d=new Date(),nm=(stratTitle()||'Strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^\w.\-]+/g,'_').replace(/^_+|_+$/g,'');
+  a.href=url;a.download=nm+'_'+sym().short+'_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Đã xuất '+R.sheets.length+' sheet ra file Excel.')}
+ catch(e){console.error(e);toast('Lỗi xuất Excel: '+(e&&e.message||e))}}
+function rpMerges(sh){const mm=new Map(),skip=new Set();for(const m of sh.merges){const x=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m);if(!x||x[2]!==x[4])continue;const cn=s=>{let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n-1},r=Number(x[2])-1,c0=cn(x[1]),c1=cn(x[3]);mm.set(r+':'+c0,c1-c0+1);for(let c=c0+1;c<=c1;c++)skip.add(r+':'+c)}return{mm,skip}}
+function rpTable(sh,limit){const rows=sh.rows;let nc=0;for(const r of rows)if(r&&r.length>nc)nc=r.length;const{mm,skip}=rpMerges(sh);const tbl=E2('table','mt rp');const tb=E2('tbody');tbl.append(tb);
+ let hdrDone=false;const N=Math.min(rows.length,limit);
+ for(let i=0;i<N;i++){const r=rows[i];if(!r){continue}const tr=E2('tr');let isHdr=false;
+  for(let c=0;c<nc;c++){if(skip.has(i+':'+c))continue;const cell=r[c];const o=cell&&typeof cell==='object'?cell:{v:cell},sn=o.s||'';const hdr=sn==='th'||sn==='th2'||(sn==='b'&&i===0);if(hdr)isHdr=true;
+   const d=RP.disp(cell),td=E2(hdr?'th':'td',d.c);td.textContent=d.t;const span=mm.get(i+':'+c);if(span)td.colSpan=span;
+   if(sn==='title')td.classList.add('rp-t');else if(sn==='sub')td.classList.add('rp-s');else if(sn==='sec'||sn==='h13'||sn==='h11'||sn.startsWith('tot'))td.classList.add('rp-h');else if(typeof o.v==='string'&&c===0)td.classList.add('rp-l');else if(typeof o.v==='string'&&o.v.length>14)td.classList.add('rp-l');
+   tr.append(td)}
+  if(isHdr&&!hdrDone&&i<4){hdrDone=true;tr.classList.add('rp-hd')}tb.append(tr)}
+ return tbl}
+function stRp(body){const R=rpGet();if(!R){body.append(E2('p','note','Chưa có lệnh đã đóng để lập báo cáo.'));return}
+ const names=R.sheets.map(s=>s.name);if(!names.includes(S.rpSheet))S.rpSheet=names[0];if(!S.rpN)S.rpN=300;
+ const bar=E2('div','chips');const ex=E2('button','chip on','⤓ Tải Excel (.xlsx)');ex.type='button';ex.addEventListener('click',exportXlsx);bar.append(ex);
+ for(const n of names){const b=E2('button','chip'+(n===S.rpSheet?' on':''),n);b.type='button';b.addEventListener('click',()=>{S.rpSheet=n;S.rpN=300;renderStp()});bar.append(b)}
+ body.append(bar);const sh=R.sheets.find(s=>s.name===S.rpSheet),box=E2('div','box');box.style.overflow='auto';box.append(rpTable(sh,S.rpN));body.append(box);
+ if(sh.rows.length>S.rpN){const b=E2('button','btn ghost sm','Xem thêm ('+fK(sh.rows.length-S.rpN)+' dòng nữa)');b.type='button';b.style.marginTop='8px';b.addEventListener('click',()=>{S.rpN+=500;renderStp()});body.append(b)}
+ body.append(E2('p','note','Nội dung giống từng sheet trong file Excel xuất ra (đúng thứ tự và cách bố trí như 2 file mẫu). Bấm "Tải Excel" để lưu đầy đủ '+names.length+' sheet.'))}
+
 new ResizeObserver(()=>drawSt()).observe($('stpBody'));
 
 /* ================= interaction ================= */
@@ -1786,7 +2203,7 @@ setInterval(()=>{const d=new Date(),off=-d.getTimezoneOffset()/60;$('clock').tex
 (function init(){if(LS.get('xt4_theme','dark')==='light'){document.documentElement.dataset.theme='light';document.querySelector('meta[name=theme-color]').content='#ffffff'}readCss();
  S.key=LS.get('xt4_key','');const sv=LS.get('xt4_sym','bnf:XAUUSDT');S.sym=SYMS[sv]?sv:'bnf:XAUUSDT';const tf=LS.get('xt4_tf','1m');S.tf=TFMS[tf]?tf:'1m';S.tdPoll=Number(LS.get('xt4_tdpoll',60))||60;S.tdWs=!!LS.get('xt4_tdws',false);
  const mb=Number(LS.get('xt4_maxbars',5000));S.maxBars=[1500,5000,10000,20000,50000,100000,200000,500000,1000000,0].includes(mb)?mb:5000;
- const al=LS.get('xt4_alerts',[]);S.alerts=Array.isArray(al)?al.filter(a=>a&&(a.cond||a.px>0)).map(migAlert):[];const lg=LS.get('xt4_allog',[]);S.alLog=Array.isArray(lg)?lg.slice(0,300):[];const tp=LS.get('xt4_tp',null);if(tp&&TP_LBL[tp.mode])S.tp={mode:tp.mode,from:tp.from||'',to:tp.to||''};const so=LS.get('xt4_stp',{open:false,tab:'ov'});S.stTab=['ov','pf','ta','tl'].includes(so.tab)?so.tab:'ov';setStpOpen(!!so.open,true);
+ const al=LS.get('xt4_alerts',[]);S.alerts=Array.isArray(al)?al.filter(a=>a&&(a.cond||a.px>0)).map(migAlert):[];const lg=LS.get('xt4_allog',[]);S.alLog=Array.isArray(lg)?lg.slice(0,300):[];const tp=LS.get('xt4_tp',null);if(tp&&TP_LBL[tp.mode])S.tp={mode:tp.mode,from:tp.from||'',to:tp.to||''};const so=LS.get('xt4_stp',{open:false,tab:'ov'});S.stTab=['ov','pf','ta','tl','rp'].includes(so.tab)?so.tab:'ov';setStpOpen(!!so.open,true);
  const si=LS.get('xt4_inds',null);if(Array.isArray(si))S.inds=si.filter(x=>x&&IND[x.id]).map(x=>{const it=newInst(x.id,x.p);Object.assign(it.c,x.c||{});it.on=x.on!==false;return it});else S.inds=[newInst('ema',{len:9}),newInst('wma',{len:45}),newInst('rsi',{len:14})];
  const ss=LS.get('xt4_strat',undefined);if(ss===undefined)S.strat={id:'emawma',p:defaults(STR.emawma.params)};else if(ss&&STR[ss.id])S.strat={id:ss.id,p:{...defaults(STR[ss.id].params),...ss.p}};else S.strat=null;
  if(isPine()&&S.strat.p.name)STR.pine.name=S.strat.p.name;
