@@ -2977,15 +2977,16 @@ const OPT_DEF={mode:'auto',budget:20000,threads:'auto',useN:'100000',rank:'ftp',
 const OPT={params:[],res:[],sort:{k:'ftp',dir:-1},running:false,workers:[],sel:null,stat:{done:0,pruned:0,err:0,low:0},runKeys:[],probe:null,...OPT_DEF};
 function optStore(){const o=LS.get('xt4_optcfg',null);return o&&typeof o==='object'?o:{}}
 (function(){const c=optStore().cfg||{};const num=(v,d,lo,hi)=>Number.isFinite(+v)&&+v>=lo&&+v<=hi?+v:d;
- OPT.mode=['auto','grid','rand','smart'].includes(c.mode)?c.mode:OPT_DEF.mode;OPT.budget=num(c.budget,OPT_DEF.budget,1,1e12);OPT.threads=c.threads==='auto'||(Number.isFinite(+c.threads)&&+c.threads>=1)?(c.threads==='auto'?'auto':+c.threads):'auto';
- OPT.useN=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['ftp','ftr','net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.ram=num(c.ram,OPT_DEF.ram,1,128);OPT.autosave=c.autosave!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4)})();
+ OPT.mode=['auto','grid','rand','smart','three'].includes(c.mode)?c.mode:OPT_DEF.mode;OPT.budget=num(c.budget,OPT_DEF.budget,1,1e12);OPT.threads=c.threads==='auto'||(Number.isFinite(+c.threads)&&+c.threads>=1)?(c.threads==='auto'?'auto':+c.threads):'auto';
+ OPT.useN=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['ftp','ftr','net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.ram=num(c.ram,OPT_DEF.ram,1,128);OPT.autosave=c.autosave!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4);
+ OPT.t3n=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.t3n))?String(c.t3n):'1000000';OPT.t3v=['100000','200000','500000','1000000','2000000','all'].includes(String(c.t3v))?String(c.t3v):'all';OPT.t3pts=num(c.t3pts,8,2,100);OPT.t3k=num(c.t3k,5,1,200);OPT.t3top=num(c.t3top,30,1,2000)})();
 function optSave(){const st=optStore();st.cfg={...(st.cfg||{}),autosave:OPT.autosave};
- if(OPT.autosave){Object.assign(st.cfg,{mode:OPT.mode,budget:OPT.budget,threads:OPT.threads,useN:OPT.useN,rank:OPT.rank,prune:OPT.prune,keep:OPT.keep,minTr:OPT.minTr,ram:OPT.ram,rate:OPT.rate||0,rateN:OPT.rateN||0,rateW:OPT.rateW||0});
+ if(OPT.autosave){Object.assign(st.cfg,{mode:OPT.mode,budget:OPT.budget,threads:OPT.threads,useN:OPT.useN,rank:OPT.rank,prune:OPT.prune,keep:OPT.keep,minTr:OPT.minTr,ram:OPT.ram,rate:OPT.rate||0,rateN:OPT.rateN||0,rateW:OPT.rateW||0,t3n:OPT.t3n,t3v:OPT.t3v,t3pts:OPT.t3pts,t3k:OPT.t3k,t3top:OPT.t3top});
   const p={};for(const q of OPT.params)p[q.key]={on:q.on,from:q.from,to:q.to,step:q.step};st.by=st.by||{};if(OPT.stratKey!=null)st.by[OPT.stratKey]=p;st.last={...(st.last||{}),...p}}
  LS.set('xt4_optcfg',st)}
 function optApplySaved(){if(!OPT.autosave)return;const st=optStore(),sv={...(st.last||{}),...((st.by&&st.by[OPT.stratKey])||{})};
  for(const q of OPT.params){const s=sv[q.key];if(!s||typeof s!=='object')continue;if(Number.isFinite(+s.from))q.from=+s.from;if(Number.isFinite(+s.to))q.to=+s.to;if(Number.isFinite(+s.step)&&+s.step>0)q.step=+s.step;q.on=!!s.on}}
-const OPT_MODES={auto:'Tự động (chọn theo số tổ hợp)',grid:'Quét toàn bộ (grid, thử hết)',rand:'Ngẫu nhiên (lấy mẫu)',smart:'Thông minh (di truyền – nhanh nhất)'};
+const OPT_MODES={auto:'Tự động (chọn theo số tổ hợp)',grid:'Quét toàn bộ (grid, thử hết)',rand:'Ngẫu nhiên (lấy mẫu)',smart:'Thông minh (di truyền – nhanh nhất)',three:'Tự động 3 bước (thô → tinh → kiểm chứng)'};
 const fGB=b=>b>=1e9?(b/1e9).toFixed(b>=1e10?0:1)+' GB':Math.round(b/1e6)+' MB';
 /* ---- worker: dữ liệu nến ở dạng cột (Float64Array), chạy từng lô tổ hợp ---- */
 function optWorkerMain(){
@@ -3062,12 +3063,24 @@ function renderOpt(){const L=$('optL'),R=$('optR');L.replaceChildren();R.replace
   optNum('Số lệnh tối thiểu để được xếp hạng',()=>OPT.minTr,v=>OPT.minTr=Math.round(v),0,1e6,'Tránh chọn tổ hợp chỉ có vài lệnh may mắn'),
   optSel('Giữ trong bộ nhớ',[[5000,'5.000 kết quả tốt nhất'],[20000,'20.000 kết quả tốt nhất'],[50000,'50.000 kết quả tốt nhất'],[100000,'100.000 kết quả tốt nhất']],()=>OPT.keep,v=>OPT.keep=+v,'Chỉ giữ nhóm tốt nhất để không tràn RAM khi chạy hàng triệu tổ hợp'));
  L.append(grid);
+ const nOpt=[['20000','20.000 nến cuối'],['50000','50.000 nến cuối'],['100000','100.000 nến cuối'],['200000','200.000 nến cuối'],['500000','500.000 nến cuối'],['1000000','1.000.000 nến cuối'],['2000000','2.000.000 nến cuối'],['all','Tất cả ('+fK(n)+' nến)']];
+ const g3=el('div','opt-set');g3.id='optT3';g3.hidden=OPT.mode!=='three';g3.style.cssText='border:1px dashed var(--line);border-radius:8px;padding:8px 10px';
+ const h3=el('div','note','Cài đặt chế độ Tự động 3 bước: (1) quét thô lưới thưa trên dữ liệu ngắn → (2) tinh chỉnh quanh các điểm tốt nhất → (3) chạy lại các ứng viên tốt nhất trên dữ liệu dài để kiểm chứng. Mỗi bước 1 và 2 không vượt "Số tổ hợp tối đa".');h3.style.gridColumn='1/-1';
+ g3.append(h3,
+  optSel('Dữ liệu cho bước 1–2 (thô, tinh)',nOpt,()=>OPT.t3n,v=>OPT.t3n=v,'Ít nến hơn = nhanh hơn, tỉ lệ thuận'),
+  optSel('Dữ liệu cho bước 3 (kiểm chứng)',nOpt.filter(x=>!['20000','50000'].includes(x[0])),()=>OPT.t3v,v=>OPT.t3v=v,'Nên dùng nhiều nến nhất có thể để tránh tối ưu quá khớp'),
+  optNum('Số điểm mỗi input ở bước thô',()=>OPT.t3pts,v=>OPT.t3pts=Math.round(v),2,100,'Ví dụ 40 giá trị, chọn 8 → chỉ thử 8 giá trị trải đều'),
+  optNum('Số điểm tốt nhất để tinh chỉnh (bước 2)',()=>OPT.t3k,v=>OPT.t3k=Math.round(v),1,200,'Quét dày lại toàn bộ vùng lân cận của các điểm này'),
+  optNum('Số ứng viên kiểm chứng (bước 3)',()=>OPT.t3top,v=>OPT.t3top=Math.round(v),1,2000,'Số tổ hợp tốt nhất từ bước 1–2 được chạy lại trên dữ liệu dài'));
+ L.append(g3);
  const ck=el('label','chk');ck.style.margin='8px 0';const cb=el('input');cb.type='checkbox';cb.checked=OPT.autosave;cb.addEventListener('change',()=>{OPT.autosave=cb.checked;optSave();toast(cb.checked?'Sẽ tự động lưu thông số tối ưu gần nhất':'Đã tắt tự động lưu thông số tối ưu')});ck.append(cb,document.createTextNode(' Tự động lưu thông số lần tối ưu gần nhất (dùng lại cho lần sau)'));L.append(ck);
  const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);
  const rs=el('button','btn ghost sm','Đặt lại mặc định');rs.type='button';rs.title='Xóa thông số đã lưu của chiến lược này';rs.addEventListener('click',()=>{if(OPT.running){toast('Hãy dừng tối ưu trước');return}const st=optStore();if(st.by)delete st.by[OPT.stratKey];st.last={};LS.set('xt4_optcfg',st);const sv=OPT.autosave;OPT.autosave=false;optParamsInit();OPT.autosave=sv;renderOpt();toast('Đã đặt lại thông số quét về mặc định')});
  const row=el('div','row');row.append(ap,ex,rs);L.append(row);
  R.append(el('div','prog','<i id="optBar"></i>'));const msg=el('div','note');msg.id='optMsg2';R.append(msg);const t=el('div','opt-t');t.id='optT';R.append(t);optInfo();optTable();optGoUi();optProg()}
-function optInfo(){const e=$('optInfo');if(!e)return;const plan=optPlan();if(!plan){e.textContent=OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước chưa hợp lệ.':'Tích chọn ít nhất 1 input.';return}
+function optInfo(){const e=$('optInfo');if(!e)return;const t3a=$('optT3');if(t3a)t3a.hidden=OPT.mode!=='three';const plan=optPlan();if(!plan){e.textContent=OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước chưa hợp lệ.':'Tích chọn ít nhất 1 input.';return}
+ const t3b=$('optT3');if(t3b)t3b.hidden=OPT.mode!=='three';
+ if(optModeEff(plan.total)==='three'){optInfo3(e,plan);return}
  const total=plan.total,mode=optModeEff(total);let E;try{E=optEta(plan,total,mode)}catch(err){e.textContent='Không đọc được script: '+(err.message||err);return}
  const M=E.M;if(M.probeErr){e.textContent='Script lỗi khi chạy thử: '+M.probeErr;return}
  const rate=OPT.rate&&OPT.rateN?OPT.rate*(OPT.rateN/M.N)*(M.W/Math.max(1,OPT.rateW)):0,sec=rate?E.run/rate:E.sec;
@@ -3077,23 +3090,23 @@ function optInfo(){const e=$('optInfo');if(!e)return;const plan=optPlan();if(!pl
  if(mode==='grid'&&total>100000)s+='\n⚠ Quét toàn bộ số lượng này rất lâu – nên chọn "Thông minh".';
  e.style.whiteSpace='pre-line';e.textContent=s}
 function optGoUi(){const b=$('optGo');if(b){b.textContent=OPT.running?'■ Dừng':'▶ Chạy tối ưu';b.classList.toggle('blue',!OPT.running)}}
-function optStop(){for(const w of OPT.workers){try{w.w.terminate()}catch{}}OPT.workers=[];OPT.running=false;clearTimeout(OPT.bootT);optGoUi()}
+function optStop(){for(const w of OPT.workers){try{w.w.terminate()}catch{}}OPT.workers=[];OPT.running=false;clearTimeout(OPT.bootT);if(OPT.abort){const f=OPT.abort;OPT.abort=null;f()}optGoUi()}
 function optRowScore(r){const k=OPT.rank;if(k==='ftp')return r.ftp==null?-1e9:r.ftp+(r.ftr||0)/1000+(r.net>0?1e-9*Math.min(r.net,1e8)/1e8:0);if(k==='ftr')return r.ftr==null?-1e9:r.ftr+(r.ftp||0)/1e4;return k==='net'?r.net:k==='pf'?r.pf:k==='wr'?r.wr:k==='nd'?r.nd:-r.mdd}
 function optMkRow(x){const m=x.m;return{id:x.id,v:x.v,net:m.net,netPct:m.net/(m.cap||1)*100,pf:m.pf,wr:m.wr,n:m.n,mdd:m.mdd,nd:m.mdd>0&&m.cap?m.net/(m.mdd/100*m.cap):(m.net>0?1e9:0),halt:m.halt,ftp:m.ftp,ftn:m.ftn,ftr:m.ftr,ft1:m.ft1,ft2:m.ft2,ftu:m.ftu}}
 function optCellVal(r,k){const i=OPT.runKeys.indexOf(k);return i>=0?r.v[i]:r[k]}
 function optTrim(force){if(OPT.res.length>OPT.keep*2||(force&&OPT.res.length>OPT.keep)){OPT.res.sort((a,b)=>optRowScore(b)-optRowScore(a));OPT.res.length=Math.min(OPT.res.length,OPT.keep)}}
 function optTable(){const t=$('optT');if(!t)return;t.replaceChildren();if(!OPT.res.length){t.append(el('p','note',OPT.running?'Đang chạy… kết quả sẽ hiện ở đây.':'Chưa có kết quả. Bấm "Chạy tối ưu".'));return}
  const rows=OPT.res.slice(),k=OPT.sort.k,d=OPT.sort.dir;rows.sort((a,b)=>{const va=optCellVal(a,k),vb=optCellVal(b,k);return((va??-1e18)-(vb??-1e18))*d});
- const pk=OPT.runKeys,cols=[...pk.map(x=>[x,x]),['ftp','PASS FTMO'],['ftn','Lần mua'],['ftr','Pass %'],['net','Net USD'],['netPct','Net %'],['pf','PF'],['wr','Win %'],['n','Lệnh'],['mdd','MaxDD %'],['nd','Net/DD']];
+ const pk=OPT.runKeys,cols=[...pk.map(x=>[x,x]),['ftp','PASS FTMO'],['ftn','Lần mua'],['ftr','Pass %'],['net','Net USD'],['netPct','Net %'],['pf','PF'],['wr','Win %'],['n','Lệnh'],['mdd','MaxDD %'],['nd','Net/DD']];if(OPT.res.some(r=>r.s1!==undefined))cols.push(['s1',OPT_T3S[OPT.rank]||'Bước 1–2']);
  const tb=el('table'),th=el('thead'),hr=el('tr');hr.append(el('th',null,'#'));for(const[kk,l]of cols){const h=el('th',null,l+(OPT.sort.k===kk?(d>0?' ▲':' ▼'):''));h.addEventListener('click',()=>{OPT.sort={k:kk,dir:OPT.sort.k===kk?-OPT.sort.dir:-1};optTable()});hr.append(h)}th.append(hr);tb.append(th);const bd=el('tbody');
- rows.slice(0,300).forEach((r,i)=>{const tr=el('tr','clk');if(OPT.sel===r.id)tr.style.background='var(--panel2)';tr.append(el('td',null,String(i+1)));for(const[kk]of cols){const v=optCellVal(r,kk);const td=el('td',kk==='net'||kk==='netPct'?(v>=0?'pos':'neg'):kk==='ftp'?'pos':null,v==null?'—':kk==='n'||kk==='ftp'||kk==='ftn'?fK(v):kk==='ftr'?fn(v,1)+'%':pk.includes(kk)?String(v):kk==='pf'?(v>=999?'∞':fn(v,2)):kk==='nd'?(v>=1e8?'∞':fn(v,2)):fn(v,kk==='net'?0:2));tr.append(td)}tr.addEventListener('click',()=>{OPT.sel=r.id;optTable()});bd.append(tr)});tb.append(bd);t.append(tb)}
+ rows.slice(0,300).forEach((r,i)=>{const tr=el('tr','clk');if(OPT.sel===r.id)tr.style.background='var(--panel2)';tr.append(el('td',null,String(i+1)));for(const[kk]of cols){const v=optCellVal(r,kk);const td=el('td',kk==='net'||kk==='netPct'?(v>=0?'pos':'neg'):kk==='ftp'?'pos':null,v==null?'—':kk==='n'||kk==='ftp'||kk==='ftn'||(kk==='s1'&&OPT.rank==='ftp')?fK(v):kk==='ftr'?fn(v,1)+'%':pk.includes(kk)?String(v):kk==='pf'?(v>=999?'∞':fn(v,2)):kk==='nd'?(v>=1e8?'∞':fn(v,2)):fn(v,kk==='net'?0:2));tr.append(td)}tr.addEventListener('click',()=>{OPT.sel=r.id;optTable()});bd.append(tr)});tb.append(bd);t.append(tb)}
 function optTableSoon(){if(OPT.tbT)return;OPT.tbT=setTimeout(()=>{OPT.tbT=0;optTable()},Math.max(500,Math.min(3000,OPT.res.length/40)))}
 function optMainMemBad(){const pm=performance.memory;return!!(pm&&pm.jsHeapSizeLimit&&pm.usedJSHeapSize>0.82*pm.jsHeapSizeLimit)}
 function optProg(){const bar=$('optBar'),msg=$('optMsg2'),S_=OPT.stat;if(!S_||!S_.total)return;const got=S_.done,el_=(Date.now()-OPT.t0)/1000,rate=got/Math.max(.001,el_);
  if(bar)bar.style.width=Math.min(100,got/S_.total*100)+'%';
  const eta=rate>0?(S_.total-got)/rate:NaN;
- const txt=fK(got)+' / '+fK(S_.total)+' tổ hợp · '+fn(rate,rate<10?2:1)+'/giây · '+fmtDur(el_)+(OPT.running?' · còn ~'+fmtDur(eta):'')+' · '+S_.W+' luồng · RAM ~'+fGB(S_.mem||0)+(S_.pruned?' · loại sớm '+fK(S_.pruned):'')+(S_.low?' · ít lệnh '+fK(S_.low):'')+(S_.err?' · lỗi '+fK(S_.err):'')+(S_.errMsg?' ('+S_.errMsg+')':'');
- if(msg)msg.textContent=txt;if(OPT.running&&Date.now()-(OPT.stT||0)>1500){OPT.stT=Date.now();status('⚙ Tối ưu: '+fK(got)+'/'+fK(S_.total)+' · còn ~'+fmtDur(eta),'warn');if(optMainMemBad()){optStop();toast('RAM của trang sắp hết – đã dừng tối ưu để tránh treo. Giảm "Giữ trong bộ nhớ" hoặc số nến rồi chạy lại.')}}}
+ const txt=(S_.stage?S_.stage+' · ':'')+fK(got)+' / '+fK(S_.total)+' tổ hợp · '+fn(rate,rate<10?2:1)+'/giây · '+fmtDur(el_)+(OPT.running?' · còn ~'+fmtDur(eta):'')+' · '+S_.W+' luồng · RAM ~'+fGB(S_.mem||0)+(S_.pruned?' · loại sớm '+fK(S_.pruned):'')+(S_.low?' · ít lệnh '+fK(S_.low):'')+(S_.err?' · lỗi '+fK(S_.err):'')+(S_.errMsg?' ('+S_.errMsg+')':'');
+ if(msg)msg.textContent=txt;if(OPT.running&&Date.now()-(OPT.stT||0)>1500){OPT.stT=Date.now();status('⚙ Tối ưu'+(S_.stage?' ('+S_.stage.split(' –')[0]+')':'')+': '+fK(got)+'/'+fK(S_.total)+' · còn ~'+fmtDur(eta),'warn');if(optMainMemBad()){optStop();toast('RAM của trang sắp hết – đã dừng tối ưu để tránh treo. Giảm "Giữ trong bộ nhớ" hoặc số nến rồi chạy lại.')}}}
 function optApply(){const r=OPT.res.find(x=>x.id===OPT.sel);if(!r){toast('Chọn một dòng kết quả trước');return}const inp={};OPT.runKeys.forEach((k,i)=>inp[k]=r.v[i]);S.strat.p.inputs={...(S.strat.p.inputs||{}),...inp};saveStrat();closeDlg($('dlgOpt'));runBtSoon(0);toast('Đã áp dụng: '+Object.entries(inp).map(([k,v])=>k+'='+v).join(', '))}
 /* hoán vị không tốn RAM: idx = (a·k + b) mod total, mỗi chỉ số xuất hiện đúng 1 lần */
 function optPerm(total,rand){if(total<=1)return()=>0;const gcd=(x,y)=>{while(y){const t=x%y;x=y;y=t}return x};let a=Math.max(1,Math.floor(total*0.6180339887498949)+(rand?Math.floor(Math.random()*Math.max(1,total*0.1)):0));while(gcd(a,total)!==1)a++;const b=rand?Math.floor(Math.random()*total):0;
@@ -3103,6 +3116,7 @@ function optSeen(total){const bits=total<=268435456?total:268435456,u=new Uint8A
  return idx=>{let h=idx;if(!exact){const lo=idx%4294967296,hi=Math.floor(idx/4294967296);h=((Math.imul(lo,0x9E3779B1)^Math.imul(hi+0x7F4A7C15,0x85EBCA6B))>>>4)%bits}const by=h>>>3,bit=1<<(h&7);if(u[by]&bit)return true;u[by]|=bit;return false}}
 async function optRun(){if(OPT.running){optStop();toast('Đã dừng tối ưu');return}
  const plan=optPlan();if(!plan){toast(OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước không hợp lệ':'Tích chọn ít nhất 1 input để tối ưu');return}
+ if(optModeEff(plan.total)==='three'){optRun3(plan);return}
  const total=plan.total,mode=optModeEff(total),budget=optBudget(mode,total);
  let M;try{M=optMemPlan(optNData(),optWantW())}catch(e){toast('Không đọc được script: '+(e.message||e));return}if(M.probeErr){toast('Script lỗi khi chạy thử: '+M.probeErr);return}
  if(mode==='grid'&&total>200000&&!confirm('Quét toàn bộ '+fK(total)+' tổ hợp sẽ rất lâu. Nên dùng chế độ "Thông minh". Vẫn quét toàn bộ?'))return;
@@ -3164,9 +3178,92 @@ function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất
  sh.rows[0]=hdr.map(x=>C(x,'th'));rows.forEach((r,i)=>{const b=i%2===0?0:1;sh.rows.push([C(i+1,tcs('int','center',b)),...r.v.map(x=>C(x,tcs('gen','center',b))),...[r.ftp,r.ftn,r.ft1,r.ft2,r.ftu].map(x=>C(x==null?'':x,tcs('int','center',b))),C(r.ftr==null?'':+r.ftr.toFixed(1),tcs('n1','center',b)),C(+r.net.toFixed(2),tcs('n2neg','right',b)),C(+r.netPct.toFixed(2),tcs('n2neg','right',b)),C(r.pf>=999?999:+r.pf.toFixed(3),tcs('n3','right',b)),C(+r.wr.toFixed(2),tcs('n2','right',b)),C(r.n,tcs('int','right',b)),C(+r.mdd.toFixed(2),tcs('n2','right',b)),C(r.nd>=1e8?'∞':+r.nd.toFixed(2),tcs('n2neg','right',b)),C(r.halt||'',tcs('gen','center',b))])});
  sh.filter='A1:'+RP.colL(hdr.length-1)+(rows.length+1);sh.tab='FF2962FF';
  const st=sheet('Settings',{widths:[34,64]});const cr=OPT.cfgRun||{},R=st.rows,S_=OPT.stat||{};R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
- add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('RAM limit (GB)',OPT.ram);add('Ranking',OPT.rank);{const f=rpFt();add('FTMO (thi liên tục)','Quỹ '+f.cap+' · V1 +'+f.tgt1*100+'% · V2 +'+f.tgt2*100+'% · Daily '+f.dly*100+'% · Max '+f.mx*100+'% · ≥'+f.minDays+' ngày GD')}add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);
+ add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('RAM limit (GB)',OPT.ram);add('Ranking',OPT.rank);{const f=rpFt();add('FTMO (thi liên tục)','Quỹ '+f.cap+' · V1 +'+f.tgt1*100+'% · V2 +'+f.tgt2*100+'% · Daily '+f.dly*100+'% · Max '+f.mx*100+'% · ≥'+f.minDays+' ngày GD')}add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);if(cr.t3){const t=cr.t3;add('3-step: bars step 1–2',fK(t.nc));add('3-step: bars step 3 (validation)',fK(t.nv));add('3-step: coarse points / input',t.pts);add('3-step: coarse combos',fK(t.c1));add('3-step: refine around top',t.k);add('3-step: refine combos',fK(t.c2));add('3-step: validated combos',fK(t.c3))}
  const bi=S.strat.p.inputs||{};for(const x of S.pineMeta.inputs)if(!(pk.includes(x.key)))add('Fixed '+x.key,bi[x.key]!==undefined?bi[x.key]:x.def);
  const d0=new Date();dlBlob(RP.toXlsx([sh,st]),'Optimization_'+(stratTitle()||'strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_')+'_'+d0.getFullYear()+pad2(d0.getMonth()+1)+pad2(d0.getDate())+'.xlsx');toast(totRows>rows.length?'Đã xuất '+fK(rows.length)+' dòng tốt nhất / '+fK(totRows)+' kết quả (giới hạn file Excel)':'Đã xuất '+fK(rows.length)+' kết quả ra Excel')}
+
+/* ================= CHẾ ĐỘ TỰ ĐỘNG 3 BƯỚC: THÔ → TINH → KIỂM CHỨNG ================= */
+const OPT_T3S={ftp:'PASS (dữ liệu ngắn)',ftr:'Pass % (dữ liệu ngắn)',net:'Net (dữ liệu ngắn)',pf:'PF (dữ liệu ngắn)',wr:'Win % (dữ liệu ngắn)',nd:'Net/DD (dữ liệu ngắn)',mdd:'MaxDD (dữ liệu ngắn)'};
+function optT3N(v){const n=S.bars.length;return v==='all'?n:Math.min(n,Number(v))}
+/* lưới thô: mỗi input lấy tối đa "pts" giá trị trải đều; bán kính tinh chỉnh = nửa khoảng cách điểm thô */
+function optT3Plan(plan){const pts=Math.max(2,Math.round(OPT.t3pts)),lists=[],rad=[];let c1=1,nb=1;
+ for(const d of plan.dims){let L;if(d<=pts)L=Array.from({length:d},(_,j)=>j);else{const s=new Set();for(let j=0;j<pts;j++)s.add(Math.round(j*(d-1)/(pts-1)));L=[...s].sort((a,b)=>a-b)}
+  lists.push(L);const r=L.length>=d?0:Math.ceil((d-1)/(L.length-1)/2);rad.push(r);c1*=L.length;nb*=Math.min(d,2*r+1)}
+ const cap=Math.max(1,OPT.budget),k=Math.max(1,Math.round(OPT.t3k));
+ return{lists,rad,c1full:c1,c1:Math.min(c1,cap),nb,c2est:Math.max(0,Math.min(cap,k*(nb-1))),k,top:Math.max(1,Math.round(OPT.t3top))}}
+function optInfo3(e,plan){const T=optT3Plan(plan);let Mc,Mv;try{Mc=optMemPlan(optT3N(OPT.t3n),optWantW());Mv=optMemPlan(optT3N(OPT.t3v),optWantW())}catch(err){e.textContent='Không đọc được script: '+(err.message||err);return}
+ if(Mc.probeErr){e.textContent='Script lỗi khi chạy thử: '+Mc.probeErr;return}
+ const ftR=OPT.rank==='ftp'||OPT.rank==='ftr',pr=!ftR&&OPT.prune>0?0.8:1;
+ const per=M=>{const rate=OPT.rate&&OPT.rateN?OPT.rate*(OPT.rateN/M.N)*(M.W/Math.max(1,OPT.rateW)):0;return rate?1/rate:M.N*M.usPerBar/1e6*pr/(M.W*0.85)};
+ const top=Math.min(T.top,T.c1+T.c2est),sec=(T.c1+T.c2est)*per(Mc)+top*per(Mv),runs=T.c1+T.c2est+top;
+ let s='Lưới: '+fK(plan.total)+' tổ hợp · Chế độ: Tự động 3 bước\n';
+ s+='Bước 1 – thô: '+fK(T.c1)+' tổ hợp ('+T.lists.map((L,q)=>plan.keys[q]+' '+L.length).join(', ')+')'+(T.c1<T.c1full?' – lấy mẫu từ '+fK(T.c1full)+' vì vượt "Số tổ hợp tối đa"':'')+' trên '+fK(Mc.N)+' nến\n';
+ s+='Bước 2 – tinh: ~'+fK(T.c2est)+' tổ hợp quanh '+T.k+' điểm tốt nhất (bán kính ±'+T.rad.join('/')+' bước) trên '+fK(Mc.N)+' nến\n';
+ s+='Bước 3 – kiểm chứng: '+fK(top)+' tổ hợp tốt nhất trên '+fK(Mv.N)+' nến'+(Mv.reducedN?' (đã giảm để vừa RAM)':'')+'\n';
+ if(ftR){const f=rpFt();s+='Xếp hạng theo FTMO thi liên tục: quỹ '+fK(f.cap)+', V1 +'+f.tgt1*100+'%, V2 +'+f.tgt2*100+'% · tắt loại sớm\n'}
+ s+='Tổng ~'+fK(runs)+' lần chạy thay vì '+fK(plan.total)+(plan.total>runs?' (ít hơn ~'+fK(Math.round(plan.total/runs))+' lần)':'')+' · '+Mc.W+' luồng (bước 3: '+Mv.W+') · RAM ~'+fGB(Math.max(Mc.total,Mv.total))+'\n';
+ s+='Thời gian ước tính ~'+fmtDur(sec)+(OPT.rate&&OPT.rateN?' (theo lần chạy trước)':'')+' · ô "Dữ liệu dùng để tối ưu" không dùng trong chế độ này';
+ e.style.whiteSpace='pre-line';e.textContent=s}
+/* nhóm luồng nền dùng lại cho nhiều đợt chạy (cùng số nến) */
+function optPool(N,W,opt,keys,url){const B=S.bars,off=B.length-N;let src=optColsOf(B,off,N),bootN=0,job=null,avgMs=0;const ws=[];
+ const bs=()=>Math.max(1,Math.min(64,Math.round(400/Math.max(1,avgMs||2000)),job?Math.ceil(job.Q.length/W):1));
+ const done=()=>{const j=job;job=null;if(OPT.abort===j.ab)OPT.abort=null;j.res()};
+ const pump=()=>{if(!OPT.running||!job)return;for(const X of ws){if(!X.ready)continue;while(X.inflight<2&&job.Q.length){const b=job.Q.splice(0,bs());job.sent+=b.length;X.inflight++;X.w.postMessage({type:'run',batch:b})}}if(!job.Q.length&&job.got===job.sent)done()};
+ const fail=m=>{optStop();toast(m)};
+ const bootOne=()=>{if(!OPT.running||bootN>=W){src=null;return}const idx=bootN++,last=idx===W-1,wk=new Worker(url),X={w:wk,inflight:0,ready:false};ws.push(X);OPT.workers.push(X);
+  const arr=last?src:{t:src.t.slice(),o:src.o.slice(),h:src.h.slice(),l:src.l.slice(),c:src.c.slice(),v:src.v.slice()};
+  wk.onmessage=ev=>{const d=ev.data;
+   if(d.type==='ready'){X.ready=true;pump();OPT.bootT=setTimeout(bootOne,0)}
+   else if(d.type==='res'){X.inflight--;if(job){for(const x of d.arr){job.got++;if(x.m&&x.m.ms)avgMs=avgMs?avgMs*.9+x.m.ms*.1:x.m.ms;job.on(x)}job.prog()}pump()}
+   else if(d.type==='err')fail('Lỗi Pine: '+d.msg)};
+  wk.onerror=e=>{e.preventDefault&&e.preventDefault();fail('Lỗi worker: '+(e.message||'không rõ'))};
+  wk.postMessage({type:'init',n:N,code:S.strat.p.code,opt,keys,t:arr.t,o:arr.o,h:arr.h,l:arr.l,c:arr.c,v:arr.v},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer]);
+  if(last)src=null};
+ bootOne();
+ return{run(cands,on,prog){return new Promise(res=>{if(!OPT.running||!cands.length){res();return}const ab=()=>{if(job&&job.ab===ab){job=null;res()}};job={Q:cands.slice(),sent:0,got:0,on,prog:prog||(()=>{}),res,ab};OPT.abort=ab;pump()})},
+  close(){for(const X of ws){try{X.w.terminate()}catch{}}OPT.workers=OPT.workers.filter(X=>!ws.includes(X));ws.length=0;clearTimeout(OPT.bootT);bootN=W}}}
+async function optRun3(plan){const keys=plan.keys,nk=keys.length,dims=plan.dims,total=plan.total,T=optT3Plan(plan);
+ let Mc,Mv;try{Mc=optMemPlan(optT3N(OPT.t3n),optWantW());Mv=optMemPlan(optT3N(OPT.t3v),optWantW())}catch(e){toast('Không đọc được script: '+(e.message||e));return}
+ if(Mc.probeErr){toast('Script lỗi khi chạy thử: '+Mc.probeErr);return}
+ if((Mc.reducedN||Mv.reducedN)&&!confirm('Giới hạn RAM '+OPT.ram+' GB không đủ cho số nến đã chọn. Sẽ dùng '+fK(Mc.N)+' nến (bước 1–2) và '+fK(Mv.N)+' nến (bước 3). Tiếp tục?'))return;
+ const ftR=OPT.rank==='ftp'||OPT.rank==='ftr',opt={...optBaseOpt(),pruneFrac:!ftR&&OPT.prune>0?OPT.prune/100:0};OPT.sort={k:OPT.rank,dir:OPT.rank==='mdd'?1:-1};
+ let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
+ const encode=vi=>{let r=0;for(let q=0;q<nk;q++)r=r*dims[q]+vi[q];return r};
+ const decode=idx=>{const vi=new Array(nk);let r=idx;for(let q=nk-1;q>=0;q--){vi[q]=r%dims[q];r=Math.floor(r/dims[q])}return vi};
+ const mk=vi=>({id:encode(vi),v:vi.map((x,q)=>optVal(plan,q,x))});
+ const B=S.bars,t0=Date.now(),cr={n:Mv.N,from:B[B.length-Mv.N].t,to:B[B.length-1].t,combos:total,budget:OPT.budget,mode:'three',W:Mc.W,keys:OPT.params.filter(p=>p.on).map(p=>({key:p.key,from:p.from,to:p.to,step:p.step})),t3:{nc:Mc.N,nv:Mv.N,pts:Math.round(OPT.t3pts),k:T.k,c1:0,c2:0,c3:0}};
+ OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=t0;OPT.runKeys=keys.slice();OPT.cfgRun=cr;
+ const S_=OPT.stat={done:0,pruned:0,err:0,low:0,total:T.c1+T.c2est+T.top,W:Mc.W,errMsg:'',mem:Mc.per*Mc.W,stage:'Bước 1/3 – quét thô'};
+ optSave();optGoUi();optTable();optProg();
+ const tried=new Set(),short=new Map();
+ const take=x=>{S_.done++;const m=x.m;if(!m||m.err){S_.err++;if(m&&!S_.errMsg)S_.errMsg=String(m.err).slice(0,80);return null}if(m.pr){S_.pruned++;return null}if(m.n<OPT.minTr){S_.low++;return null}return optMkRow(x)};
+ const onShort=x=>{const r=take(x);if(r){short.set(r.id,r);OPT.res.push(r)}};
+ const prog=()=>{optTrim(false);optProg();optTableSoon()};
+ const best=n=>[...short.values()].sort((a,b)=>optRowScore(b)-optRowScore(a)).slice(0,n);
+ const end=msg=>{optTrim(true);optStop();try{URL.revokeObjectURL(url)}catch{}optSave();optTable();optProg();status(msg);toast(msg)};
+ /* ---- BƯỚC 1: lưới thô ---- */
+ const L=T.lists,lens=L.map(x=>x.length),c1=[];
+ {const tot=T.c1full,perm=optPerm(tot,tot>T.c1);for(let k=0;k<T.c1;k++){let r=tot>T.c1?perm(k):k;const vi=new Array(nk);for(let q=nk-1;q>=0;q--){vi[q]=L[q][r%lens[q]];r=Math.floor(r/lens[q])}const c=mk(vi);if(!tried.has(c.id)){tried.add(c.id);c1.push(c)}}}
+ cr.t3.c1=c1.length;S_.total=c1.length+T.c2est+T.top;
+ let pool=optPool(Mc.N,Math.min(Mc.W,Math.max(1,c1.length)),opt,keys,url);
+ await pool.run(c1,onShort,prog);if(!OPT.running)return;
+ const t1=(Date.now()-t0)/1000;if(c1.length>=20){OPT.rate=c1.length/Math.max(.001,t1);OPT.rateN=Mc.N;OPT.rateW=Math.min(Mc.W,c1.length)}
+ /* ---- BƯỚC 2: tinh chỉnh quanh K điểm tốt nhất ---- */
+ const centers=best(T.k),cap=Math.max(1,OPT.budget),quota=Math.max(1,Math.floor(cap/Math.max(1,centers.length))),c2=[];
+ for(const ce of centers){const vc=decode(ce.id),lo=vc.map((x,q)=>Math.max(0,x-T.rad[q])),hi=vc.map((x,q)=>Math.min(dims[q]-1,x+T.rad[q]));let size=1;for(let q=0;q<nk;q++)size*=hi[q]-lo[q]+1;let added=0;
+  if(size<=quota*4&&size<=2e5){const vi=lo.slice();for(let s=0;s<size&&added<quota;s++){const c=mk(vi);if(!tried.has(c.id)){tried.add(c.id);c2.push(c);added++}for(let q=nk-1;q>=0;q--){if(vi[q]<hi[q]){vi[q]++;break}vi[q]=lo[q]}}}
+  else{let tries=0;while(added<quota&&tries<quota*30){tries++;const vi=lo.map((a,q)=>a+Math.floor(Math.random()*(hi[q]-a+1))),c=mk(vi);if(!tried.has(c.id)){tried.add(c.id);c2.push(c);added++}}}
+  if(c2.length>=cap)break}
+ cr.t3.c2=c2.length;S_.total=S_.done+c2.length+T.top;S_.stage='Bước 2/3 – tinh chỉnh quanh '+centers.length+' điểm tốt nhất';optProg();
+ await pool.run(c2,onShort,prog);if(!OPT.running)return;
+ /* ---- BƯỚC 3: kiểm chứng trên dữ liệu dài ---- */
+ const top=best(T.top);if(!top.length){end('⚙ Tối ưu 3 bước: không có tổ hợp hợp lệ ở bước 1–2');return}
+ cr.t3.c3=top.length;S_.total=S_.done+top.length;S_.stage='Bước 3/3 – kiểm chứng '+top.length+' ứng viên trên '+fK(Mv.N)+' nến';
+ if(Mv.N!==Mc.N){pool.close();const w3=Math.min(Mv.W,top.length);S_.W=w3;S_.mem=Mv.per*w3;pool=optPool(Mv.N,w3,opt,keys,url)}
+ OPT.res=[];optTable();optProg();
+ await pool.run(top.map(r=>({id:r.id,v:r.v})),x=>{const r=take(x);if(r){const sr=short.get(r.id);r.s1=sr?sr[OPT.rank]:undefined;OPT.res.push(r)}},prog);if(!OPT.running)return;
+ short.clear();S_.stage='Xong 3 bước';
+ end('⚙ Tối ưu 3 bước xong: '+fK(cr.t3.c1)+' thô + '+fK(cr.t3.c2)+' tinh + '+fK(cr.t3.c3)+' kiểm chứng trong '+fmtDur((Date.now()-t0)/1000))}
 $('optGo').addEventListener('click',optRun);$('optX').addEventListener('click',optXlsx);
 tg('stpOpt',openOpt);tg('btnOpt',openOpt);
 
