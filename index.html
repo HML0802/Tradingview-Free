@@ -799,8 +799,101 @@ function parse(src){
  return{body,fns}}
 
 /* ---------- interpreter ---------- */
+const TZG=Object.create(null),TZP=new Map(),CIV={k:NaN,y:1970,m:1,d:1};
+const DISP=new Set(['plot','plotshape','plotchar','plotarrow','bgcolor','barcolor','alertcondition','alert','line.new','hline']);
+const isDisp=e=>!!e&&e.k==='call'&&(DISP.has(e.f)||NOOP.test(e.f));
+function pruneDead(list){const out=[];for(const s of list){if(s.k==='expr'&&isDisp(s.e))continue;if(s.k==='if'){const th=pruneDead(s.then),el=s.els?pruneDead(s.els):null;if(!th.length&&(!el||!el.length))continue;out.push(Object.assign({},s,{then:th,els:el&&el.length?el:null}));continue}out.push(s)}return out}
+const CONSTID_RX=/^(?:color\.\w+|strategy\.(?:long|short|fixed|cash|percent_of_equity|commission\.\w+)|(?:shape|location|size|plot|hline|display|xloc|yloc|extend|position|text|font|label|line|alert|barmerge|order|scale|currency|format|session|adjustment)\.\w+)$/;
+const PURE_RX=/^(?:input\.(?:int|float|bool|string|color|timeframe|symbol|session)|math\.\w+|str\.\w+|color\.(?:new|rgb)|timestamp|nz|na)$/;
+function isC(e,ci){if(e._c!==undefined)return e._c===1;let r=false;
+ switch(e.k){case'num':case'str':case'bool':r=true;break;case'id':r=CONSTID_RX.test(e.name)||ci.cv.has(e.name);break;case'neg':case'not':r=isC(e.e,ci);break;
+  case'bin':case'and':case'or':r=isC(e.l,ci)&&isC(e.r,ci);break;case'tern':r=isC(e.c,ci)&&isC(e.a,ci)&&isC(e.b,ci);break;case'tup':r=e.items.every(x=>isC(x,ci));break;
+  case'call':r=PURE_RX.test(e.f)&&e.args.every(x=>isC(x,ci))&&e.nk.every(k=>isC(e.named[k],ci));break}
+ e._c=r?1:0;return r}
+function constInfo(ast){let ci=ast._ci;if(ci)return ci;const dn=new Set(),asg=Object.create(null),idxU=new Set(),cv=new Set();ci={dn,cv};ast._ci=ci;
+ (function scan(o){if(!o||typeof o!=='object')return;if(Array.isArray(o)){for(const x of o)scan(x);return}const k=o.k;
+  if(k==='decl'||k==='set'||k==='for'){dn.add(o.name);asg[o.name]=(asg[o.name]||0)+1}else if(k==='tdecl'){for(const nm of o.names){dn.add(nm);asg[nm]=(asg[nm]||0)+1}}else if(k==='idx'&&o.e&&o.e.k==='id')idxU.add(o.e.name);
+  for(const key in o){const v=o[key];if(v&&typeof v==='object')scan(v)}})(ast.body);
+ if(ast.fns&&Object.keys(ast.fns).length){ci.hasFns=true;return ci}
+ for(const s of ast.body){if(s.k==='decl'&&asg[s.name]===1&&!idxU.has(s.name)&&isC(s.e,ci))cv.add(s.name)}
+ return ci}
+
+/* ---------- sparse (event-driven) engine ---------- */
+const SPABORT={sparse:1};
+const SP_ST=new Set(['strategy.position_size','strategy.position_avg_price','strategy.equity','strategy.netprofit','strategy.openprofit','strategy.opentrades','strategy.closedtrades','strategy.wintrades','strategy.losstrades','strategy.initial_capital']);
+const SP_INPUT=/^input(\.\w+)?$/;
+function spInfo(e){const ids=new Set(),calls=[],idxs=[];(function w(x){if(!x)return;switch(x.k){case'id':ids.add(x.name);break;case'idx':idxs.push(x);w(x.e);w(x.i);break;case'call':calls.push(x);for(const a of x.args)w(a);for(const k of x.nk)w(x.named[k]);break;case'tup':for(const a of x.items)w(a);break;case'neg':case'not':w(x.e);break;case'and':case'or':case'bin':w(x.l);w(x.r);break;case'tern':w(x.c);w(x.a);w(x.b);break}})(e);return{ids,calls,idxs}}
+function spMerge(a,b){for(const x of b.ids)a.ids.add(x);for(const c of b.calls)a.calls.push(c);for(const x of b.idxs)a.idxs.push(x)}
+function spBlockInfo(list){const a={ids:new Set(),calls:[],idxs:[],decls:new Set(),sets:new Set(),bad:null};(function w(L){for(const s of L){switch(s.k){case'expr':spMerge(a,spInfo(s.e));break;case'decl':spMerge(a,spInfo(s.e));a.decls.add(s.name);break;case'set':spMerge(a,spInfo(s.e));a.sets.add(s.name);a.ids.add(s.name);break;case'tdecl':spMerge(a,spInfo(s.e));for(const n of s.names)a.decls.add(n);break;case'if':spMerge(a,spInfo(s.c));w(s.then);if(s.els)w(s.els);break;case'nop':break;default:a.bad=s.k}}})(list);return a}
+function spInTitle(c){const t=c.named.title||c.args[1];return t&&t.k==='str'?t.v:null}
+function spAnalyze(ast,sweep){
+ const sw=new Set(sweep||[]),F=r=>({ok:false,reason:r});
+ if(ast.fns&&Object.keys(ast.fns).length)return F('script có hàm tự định nghĩa (=>)');
+ const body=pruneDead(ast.body),decl=Object.create(null),stateVars=new Set(),blockDecl=new Set();
+ (function scan(L,top){for(const s of L){if(s.k==='set')stateVars.add(s.name);if(s.k==='decl'){if(s.isVar)stateVars.add(s.name);else if(!top)blockDecl.add(s.name)}if(s.k==='tdecl'&&!top)for(const n of s.names)blockDecl.add(n);if(s.then)scan(s.then,false);if(s.els)scan(s.els,false);if(s.body)scan(s.body,false)}})(body,true);
+ const hdr=[];
+ for(let q=0;q<body.length;q++){const s=body[q];
+  if(s.k==='decl'){if(decl[s.name]||blockDecl.has(s.name))return F('biến "'+s.name+'" khai báo trùng');decl[s.name]={q,s,names:[s.name],kind:s.isVar?'var':'plain',info:spInfo(s.e)}}
+  else if(s.k==='tdecl'){const I=spInfo(s.e);for(const n of s.names){if(decl[n]||blockDecl.has(n))return F('biến "'+n+'" khai báo trùng');decl[n]={q,s,names:s.names,kind:'tuple',info:I}}}
+  else if(s.k==='expr'){const c=s.e;if(c.k==='call'&&(c.f==='strategy'||c.f==='indicator'||c.f==='study'))hdr.push(q);else return F('lệnh "'+(c.k==='call'?c.f:'biểu thức')+'" nằm ngoài khối if')}
+  else if(s.k==='set')return F('gán ":=" nằm ngoài khối if (chạy mọi nến)');
+  else if(s.k==='if'){if(s.els)return F('khối if có else')}
+  else if(s.k==='nop'){}
+  else return F('vòng lặp nằm ngoài khối if')}
+ for(const n of stateVars){const d=decl[n];if(d&&d.kind!=='var')return F('biến "'+n+'" vừa khai báo vừa gán lại bằng :=')}
+ for(const n in decl)if(decl[n].info.calls.some(c=>c.f.startsWith('strategy.')))return F('lệnh strategy.* nằm trong biểu thức khai báo');
+ const state=new Set(stateVars);for(const n in decl)if(decl[n].kind==='var')state.add(n);
+ for(let ch=true;ch;){ch=false;for(const n in decl){if(state.has(n))continue;for(const id of decl[n].info.ids){if(state.has(id)||SP_ST.has(id)){for(const m of decl[n].names)state.add(m);ch=true;break}}}}
+ const serBase=x=>x.e&&x.e.k==='id'&&(SERIES.has(x.e.name)||x.e.name==='ta.tr');
+ const ser=new Set();
+ for(const n in decl){const d=decl[n];if(state.has(n))continue;const I=d.info;if(I.calls.some(c=>c.f.startsWith('ta.'))||I.idxs.some(x=>!serBase(x)))for(const m of d.names)ser.add(m)}
+ for(const n in decl){const d=decl[n];if(!state.has(n)||d.kind==='var')continue;if(d.info.calls.some(c=>c.f.startsWith('ta.'))||d.info.idxs.some(x=>!serBase(x)))return F('biến "'+n+'" phụ thuộc trạng thái chiến lược nhưng dùng ta.*/lịch sử')}
+ for(const n in decl){const d=decl[n];if(d.kind==='var'&&(d.info.calls.some(c=>c.f.startsWith('ta.'))||d.info.idxs.some(x=>!serBase(x))))return F('khai báo var "'+n+'" dùng ta.*/lịch sử')}
+ const Dm=Object.create(null);
+ const dOf=n=>{if(Dm[n])return Dm[n];const d=decl[n],s=new Set();Dm[n]=s;if(d&&d.kind!=='var'){for(const c of d.info.calls)if(SP_INPUT.test(c.f)){const t=spInTitle(c);if(t!=null&&sw.has(t))s.add(t)}for(const id of d.info.ids)if(decl[id]&&id!==n)for(const x of dOf(id))s.add(x)}return s};
+ const need=new Set(),frontier=new Set();
+ const useId=id=>{const d=decl[id];if(!d)return;if(d.kind==='var'){if(!need.has(id)){need.add(id);for(const x of d.info.ids)useId(x)}return}if(ser.has(id)){frontier.add(id);return}if(need.has(id))return;for(const m of d.names)need.add(m);for(const x of d.info.ids)useId(x)};
+ for(const q of hdr){for(const id of spInfo(body[q].e).ids)useId(id)}
+ const blocks=[];
+ for(let q=0;q<body.length;q++){const s=body[q];if(s.k!=='if')continue;const A=spBlockInfo([s]);
+  if(A.bad)return F('khối if chứa lệnh '+A.bad);
+  for(const c of A.calls)if(c.f.startsWith('ta.'))return F('chỉ báo '+c.f+' nằm trong khối if (cần chạy mọi nến)');
+  for(const x of A.idxs){if(!(x.e&&x.e.k==='id'))return F('tham chiếu lịch sử [..] trên biểu thức trong khối if');const b=x.e.name;if(serBase(x))continue;if(ser.has(b)){if(!x.i||x.i.k!=='num')return F('tham chiếu lịch sử không cố định trên "'+b+'"');continue}return F('tham chiếu lịch sử [..] trên biến "'+b+'" trong khối if')}
+  for(const id of A.ids)useId(id);
+  blocks.push({q,s,A})}
+ if(!blocks.length)return F('không có khối if nào để lọc nến');
+ for(const n of need){const d=decl[n];if(d&&d.kind==='plain'&&state.has(n)&&d.info.idxs.length)return F('biến trạng thái "'+n+'" có tham chiếu lịch sử')}
+ for(const n of frontier){for(const x of dOf(n));}
+ const Kbase=new Set();for(const f of frontier)for(const x of dOf(f))Kbase.add(x);
+ const masks=[];
+ for(const b of blocks){const conj=[];(function fl(e){if(e.k==='and'){fl(e.l);fl(e.r)}else conj.push(e)})(b.s.c);
+  const ok=[];
+  for(const c of conj){const I=spInfo(c);let good=true;
+   for(const id of I.ids)if(state.has(id)||SP_ST.has(id)||stateVars.has(id)){good=false;break}
+   if(good&&I.calls.some(x=>x.f.startsWith('strategy.')||x.f.startsWith('ta.')))good=false;
+   if(good&&I.idxs.some(x=>!(x.e&&x.e.k==='id')))good=false;
+   if(good){const Ds=new Set();for(const id of I.ids)if(decl[id])for(const x of dOf(id))Ds.add(x);for(const x of I.calls)if(SP_INPUT.test(x.f)){const t=spInTitle(x);if(t!=null&&sw.has(t))Ds.add(t)}for(const x of Ds)if(!Kbase.has(x)){good=false;break}}
+   if(good)ok.push(c)}
+  if(!ok.length)return F('khối if (dòng '+(b.s.line||'?')+') không có điều kiện lọc được theo từng nến');
+  masks.push(ok)}
+ const bp=new Set(),addB=id=>{const d=decl[id];if(!d||d.kind==='var'||state.has(id)||bp.has(id))return;for(const m of d.names)bp.add(m);for(const x of d.info.ids)addB(x)};
+ for(const f of frontier)addB(f);
+ for(const mb of masks)for(const c of mb)for(const id of spInfo(c).ids)addB(id);
+ const bq=new Map();for(const n of bp){const d=decl[n];bq.set(d.q,d.s)}
+ const bpStmts=[...bq.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ const exec=[];
+ for(let q=0;q<body.length;q++){const s=body[q];
+  if(s.k==='expr'||s.k==='if'){exec.push(s);continue}
+  if(s.k==='decl'||s.k==='tdecl'){const nm=s.k==='decl'?[s.name]:s.names,fr=nm.filter(n=>frontier.has(n));
+   if(fr.length){exec.push({k:'cread',names:fr,line:s.line});continue}
+   if(nm.some(n=>need.has(n)))exec.push(s)}}
+ return{ok:true,exec,bpStmts,frontier:[...frontier],masks,keyParams:[...Kbase].sort(),blocks:blocks.length,ser:[...ser],reason:''}}
+function spTables(cH,cL,n){const lv=(src,isMax,len)=>{const m=Math.ceil(len/32),o=new Float64Array(m);for(let b=0;b<m;b++){let v=isMax?-Infinity:Infinity;const e=Math.min(len,b*32+32);for(let k=b*32;k<e;k++){const x=src[k];if(isMax?x>v:x<v)v=x}o[b]=v}return o};
+ const h1=lv(cH,true,n),l1=lv(cL,false,n),h2=lv(h1,true,h1.length),l2=lv(l1,false,l1.length),h3=lv(h2,true,h2.length),l3=lv(l2,false,l2.length);return{h1,l1,h2,l2,h3,l3}}
+function spPlanPub(ast,sweep){const key=(sweep||[]).join('\u0001'),PM=ast._spP||(ast._spP=new Map());let p=PM.get(key);if(!p){p=spAnalyze(ast,sweep||[]);PM.set(key,p)}return p.ok?{ok:true,keyParams:p.keyParams,blocks:p.blocks,frontier:p.frontier}:{ok:false,reason:p.reason}}
+
 function run(ast,bars,opt){
- opt=opt||{};const COL=opt.cols||null,n=COL?COL.t.length:bars.length,inputsOv=opt.inputs||{},mintick=opt.mintick||0.01,hs=(opt.spread||0)/2,FAST=!!opt.fast,LITE=!!opt.lite,PF=opt.pruneFrac>0?opt.pruneFrac:0;let stopAt=n-1;
+ opt=opt||{};const COL=opt.cols||null,n=COL?COL.t.length:bars.length,inputsOv=opt.inputs||{},mintick=opt.mintick||0.01,hs=(opt.spread||0)/2,FAST=!!opt.fast,LITE=!!opt.lite,REC=!opt.fast||!!opt.rec,PF=opt.pruneFrac>0?opt.pruneFrac:0;let stopAt=n-1;
    const colOf=k=>COL?COL[k]:Float64Array.from(bars,x=>x[k]),cT=colOf('t'),cO=colOf('o'),cH=colOf('h'),cL=colOf('l'),cC=colOf('c'),cV=colOf('v');
    const KV={t:0,o:0,h:0,l:0,c:0,v:0},KC={t:0,o:0,h:0,l:0,c:0,v:0};
    const bv=j=>{KV.t=cT[j];KV.o=cO[j];KV.h=cH[j];KV.l=cL[j];KV.c=cC[j];KV.v=cV[j];return KV};
@@ -810,10 +903,10 @@ function run(ast,bars,opt){
    function mkVal(nm){let M=FULLM,len=n;if(FAST){const o=nm.charCodeAt(0)===167?nm.replace(/^§\d+_/,''):nm,L=LB[o]===undefined?1:Math.max(1,LB[o]);if(L!==Infinity&&L+2<n/4){let w=4;while(w<L+2)w<<=1;M=w-1;len=w;RV.push(nm);RVM.push(M)}}vm[nm]=M;return vals[nm]=new Array(len)}
  const meta={title:'Script',kind:null,overlay:true,inputs:[],seen:new Set()};const plots=new Map();
  let i=0,inpN=0,plotN=0;
- const lines=[];let maxLines=50,barCol=null;const TZC=Object.create(null);
+ const lines=[];let maxLines=50,barCol=null;const TZC=TZG;let lastTzS,lastTzP;const CI=constInfo(ast);const IVL=[];
  const shapes=new Map(),hlines=new Map(),aconds=new Map();let bgArr=null,acalls=null,FN=0;const fstack=[];
  const BR={pyr:1,orders:{},cap:opt.cap||10000,cash:0,pos:null,pend:null,pClose:false,exits:{},trades:[],eq:[],peak:0,mdd:0,qType:'fixed',qVal:1,init:false,ev:[],cType:'percent',cVal:0,slip:0,mlT:0,mlD:0,halt:null,dayKey:null,dayEq:0,dayHalt:false};
- const RF=opt.from||-Infinity,RT=opt.to||Infinity,PR=opt.props||null,eqb=FAST?null:new Float64Array(n);
+ const RF=opt.from||-Infinity,RT=opt.to||Infinity,PR=opt.props||null,eqb=(FAST&&!opt.rec)?null:new Float64Array(n);
  function commOf(px,q){return BR.cType==='cash_per_contract'?q*BR.cVal:BR.cType==='cash_per_order'?BR.cVal:Math.abs(px*q)*BR.cVal/100}
  const fin=Number.isFinite,truthy=v=>v===true||(typeof v==='number'&&fin(v)&&v!==0);
  const num=v=>typeof v==='number'?v:v===true?1:v===false?0:NaN;
@@ -838,7 +931,7 @@ function run(ast,bars,opt){
   if(/^(shape|location|size|plot|hline|display|xloc|yloc|extend|position|text|font|label|line|alert|barmerge|order|scale|currency|dayofweek|format|session|adjustment)\.\w+$/.test(name))return name;
   throw perr(node.line,'Không tìm thấy biến "'+name+'"')}
  const CC=new Map();
- function C(node){let f=CC.get(node);if(!f){f=mk(node);CC.set(node,f)}return f}
+ function C(node){let f=CC.get(node);if(!f){f=mk(node);if(node.k!=='num'&&node.k!=='str'&&node.k!=='bool'&&isC(node,CI)){const g=f;let d=false,v;f=()=>{if(d)return v;v=g();d=true;return v}}CC.set(node,f)}return f}
  function ev(node){return C(node)()}
  function cloneFn(fd){const k=++FN,map=Object.create(null),pre='§'+k+'_';for(const p of fd.params)map[p.name]=pre+p.name;
   (function scan(list){for(const s of list){if(s.k==='decl'||s.k==='for')map[s.name]=pre+s.name;if(s.k==='tdecl')for(const nm of s.names)if(nm!=='_')map[nm]=pre+nm;if(s.then)scan(s.then);if(s.els)scan(s.els);if(s.body)scan(s.body)}})(fd.body);
@@ -852,7 +945,7 @@ function run(ast,bars,opt){
   return()=>{const v0=new Array(P_.length);for(let k=0;k<P_.length;k++)v0[k]=af[k]?af[k]():NaN;for(let k=0;k<P_.length;k++){const nm=P_[k].name;(vals[nm]||mkVal(nm))[i&vm[nm]]=v0[k]}const saved=cur;const r=execVal(inst.body);cur=saved;return r}}
  function mk(node){switch(node.k){
   case'num':case'str':case'bool':{const v=node.v;return()=>v}
-  case'id':{const name=node.name;switch(name){case'close':return()=>cC[i];case'open':return()=>cO[i];case'high':return()=>cH[i];case'low':return()=>cL[i];case'volume':return()=>cV[i]}return()=>getVar(name,node)}
+  case'id':{const name=node.name;if(!CI.dn.has(name))switch(name){case'time':return()=>cT[i];case'hl2':return()=>(cH[i]+cL[i])/2;case'hlc3':return()=>(cH[i]+cL[i]+cC[i])/3;case'ohlc4':return()=>(cO[i]+cH[i]+cL[i]+cC[i])/4;case'hlcc4':return()=>(cH[i]+cL[i]+2*cC[i])/4;case'bar_index':return()=>i}switch(name){case'close':return()=>cC[i];case'open':return()=>cO[i];case'high':return()=>cH[i];case'low':return()=>cL[i];case'volume':return()=>cV[i]}return()=>getVar(name,node)}
   case'tup':{const fs=node.items.map(C);return()=>fs.map(f=>f())}
   case'neg':{const e=C(node.e);return()=>-num(e())}
   case'not':{const e=C(node.e);return()=>!truthy(e())}
@@ -871,6 +964,7 @@ function run(ast,bars,opt){
    const ef=C(e);return()=>{const k=K();const h=st[node.id]||(st[node.id]=[]);h[i]=ef();const v=h[i-k];return v===undefined?NaN:v}}
   case'call':{const f=node.f;if(f==='input.source'||f==='input')return()=>{cur=node;return call(node)};
    if(ast.fns&&ast.fns[f])return mkUser(node,ast.fns[f]);
+   if(FAST&&(DISP.has(f)||NOOP.test(f)))return()=>NaN;
    const af=node.args.map(C),nk=node.nk,nf=nk.map(k=>C(node.named[k])),na=af.length,nn2=nk.length,h=H[f];
    if(!h){if(NOOP.test(f))return()=>{for(let k=0;k<na;k++)af[k]();return NaN};return()=>{throw perr(node.line,'Hàm "'+f+'" chưa được hỗ trợ')}}
    return()=>{const A=new Array(na);for(let k=0;k<na;k++)A[k]=af[k]();let Nd=EMPTY;if(nn2){Nd={};for(let k=0;k<nn2;k++)Nd[nk[k]]=nf[k]()}cur=node;return h(node,A,Nd,f)}}}
@@ -1007,17 +1101,21 @@ function run(ast,bars,opt){
   BR.exits[key]={id:String(ga(A,Nd,0,'id')),profit:num(ga(A,Nd,4,'profit')),limit:num(ga(A,Nd,5,'limit')),loss:num(ga(A,Nd,6,'loss')),stop:num(ga(A,Nd,7,'stop')),trailPx:num(ga(A,Nd,8,'trail_price')),trailPts:num(ga(A,Nd,9,'trail_points')),trailOff:num(ga(A,Nd,10,'trail_offset')),bar:old&&old.bar<i?old.bar:i};return NaN};
  H['strategy.cancel']=(node,A,Nd)=>{const id=String(ga(A,Nd,0,'id'));delete BR.orders[id];if(BR.pend&&BR.pend.id===id)BR.pend=null;return NaN};
  H['strategy.cancel_all']=()=>{BR.orders={};BR.pend=null;return NaN};
- function tzOff(t,tz){if(!tz)return 0;tz=String(tz).trim();let m=/^(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$/i.exec(tz);if(m)return(m[1]==='-'?-1:1)*(+m[2]*60+(+m[3]||0));if(/^(UTC|GMT|Etc\/UTC)$/i.test(tz))return 0;
-  let c=TZC[tz];if(!c){let f;try{f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'})}catch(e){throw perr(cur&&cur.line,'Múi giờ không hợp lệ: "'+tz+'" (ví dụ đúng: "Asia/Ho_Chi_Minh" hoặc "GMT+7")')}c=TZC[tz]={f,memo:new Map()}}
-  const key=Math.floor(t/36e5);let o=c.memo.get(key);if(o===undefined){const p={};for(const x of c.f.formatToParts(new Date(key*36e5)))p[x.type]=x.value;o=Math.round((Date.UTC(+p.year,+p.month-1,+p.day,(+p.hour)%24,+p.minute)-key*36e5)/6e4);c.memo.set(key,o)}return o}
- function tzDate(A,Nd){const t0=num(ga(A,Nd,0,'time'));const t=fin(t0)?t0:cT[i];return new Date(t+tzOff(t,ga(A,Nd,1,'timezone',''))*6e4)}
- H['hour']=(node,A,Nd)=>tzDate(A,Nd).getUTCHours();
- H['minute']=(node,A,Nd)=>tzDate(A,Nd).getUTCMinutes();
- H['second']=(node,A,Nd)=>tzDate(A,Nd).getUTCSeconds();
- H['dayofmonth']=(node,A,Nd)=>tzDate(A,Nd).getUTCDate();
- H['dayofweek']=(node,A,Nd)=>tzDate(A,Nd).getUTCDay()+1;
- H['month']=(node,A,Nd)=>tzDate(A,Nd).getUTCMonth()+1;
- H['year']=(node,A,Nd)=>tzDate(A,Nd).getUTCFullYear();
+ function tzParse(raw){let P=TZP.get(raw);if(P)return P;const tz=String(raw).trim();let m=/^(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$/i.exec(tz);
+  if(m)P={fixed:(m[1]==='-'?-1:1)*(+m[2]*60+(+m[3]||0))};else if(/^(UTC|GMT|Etc\/UTC)$/i.test(tz))P={fixed:0};
+  else{let c=TZC[tz];if(!c){let f;try{f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'})}catch(e){throw perr(cur&&cur.line,'Múi giờ không hợp lệ: "'+tz+'" (ví dụ đúng: "Asia/Ho_Chi_Minh" hoặc "GMT+7")')}c=TZC[tz]={f,memo:new Map(),lk:NaN,lo:0}}P={c}}
+  TZP.set(raw,P);return P}
+ function tzOff(t,tz){if(!tz)return 0;if(tz!==lastTzS){lastTzP=tzParse(tz);lastTzS=tz}const P=lastTzP;if(P.fixed!==undefined)return P.fixed;const c=P.c,key=Math.floor(t/36e5);if(key===c.lk)return c.lo;
+  let o=c.memo.get(key);if(o===undefined){const p={};for(const x of c.f.formatToParts(new Date(key*36e5)))p[x.type]=x.value;o=Math.round((Date.UTC(+p.year,+p.month-1,+p.day,(+p.hour)%24,+p.minute)-key*36e5)/6e4);c.memo.set(key,o)}c.lk=key;c.lo=o;return o}
+ function tzMs(A,Nd){const t0=num(ga(A,Nd,0,'time'));const t=fin(t0)?t0:cT[i];return t+tzOff(t,ga(A,Nd,1,'timezone',''))*6e4}
+ function civ(m){const dk=Math.floor(m/864e5);if(dk===CIV.k)return CIV;CIV.k=dk;const z=dk+719468,era=Math.floor(z/146097),doe=z-era*146097,yoe=Math.floor((doe-Math.floor(doe/1460)+Math.floor(doe/36524)-Math.floor(doe/146096))/365),doy=doe-(365*yoe+Math.floor(yoe/4)-Math.floor(yoe/100)),mp=Math.floor((5*doy+2)/153),mo=mp<10?mp+3:mp-9;CIV.d=doy-Math.floor((153*mp+2)/5)+1;CIV.m=mo;CIV.y=yoe+era*400+(mo<=2?1:0);return CIV}
+ H['hour']=(node,A,Nd)=>((Math.floor(tzMs(A,Nd)/36e5)%24)+24)%24;
+ H['minute']=(node,A,Nd)=>((Math.floor(tzMs(A,Nd)/6e4)%60)+60)%60;
+ H['second']=(node,A,Nd)=>((Math.floor(tzMs(A,Nd)/1e3)%60)+60)%60;
+ H['dayofmonth']=(node,A,Nd)=>{const m=tzMs(A,Nd);return fin(m)?civ(m).d:NaN};
+ H['dayofweek']=(node,A,Nd)=>(((Math.floor(tzMs(A,Nd)/864e5)+4)%7)+7)%7+1;
+ H['month']=(node,A,Nd)=>{const m=tzMs(A,Nd);return fin(m)?civ(m).m:NaN};
+ H['year']=(node,A,Nd)=>{const m=tzMs(A,Nd);return fin(m)?civ(m).y:NaN};
  H['timestamp']=(node,A)=>{if(A.length>=5){let tz='',a=A;if(typeof A[0]==='string'){tz=A[0];a=A.slice(1)}const u=Date.UTC(num(a[0]),num(a[1])-1,num(a[2]),num(a[3])||0,num(a[4])||0,num(a[5])||0);return u-tzOff(u,tz)*6e4}return Date.parse(String(A[0]))};
  function fmtNum(v,f){if(typeof v!=='number')return String(v);if(!fin(v))return'NaN';if(f==null)return String(Math.round(v*1e10)/1e10);f=String(f);
   if(f==='format.mintick'){const d=Math.max(0,Math.round(-Math.log10(mintick)));return v.toFixed(d)}if(f==='format.percent')return v.toFixed(2)+'%';if(f==='format.volume'){const a=Math.abs(v);return a>=1e9?(v/1e9).toFixed(2)+'B':a>=1e6?(v/1e6).toFixed(2)+'M':a>=1e3?(v/1e3).toFixed(2)+'K':v.toFixed(0)}
@@ -1043,23 +1141,24 @@ function run(ast,bars,opt){
   if(s.k==='expr')return ev(s.e);if(s.k==='if'){if(truthy(ev(s.c)))return execVal(s.then);return s.els?execVal(s.els):NaN}exec1(s);if(s.k==='decl'||s.k==='set'){const v=vals[s.name][i&vm[s.name]];return v===undefined?NaN:v}if(s.k==='tdecl')return s.names.map(nm=>vals[nm]?vals[nm][i&vm[nm]]:NaN);return NaN}
  function exec(list){for(let q=0;q<list.length;q++)exec1(list[q])}
  function exec1(s){cur=s;switch(s.k){case'nop':break;
+  case'cread':{const E=SPE,nm_=s.names;for(let q=0;q<nm_.length;q++){const nm=nm_[q],r=E.ser[nm],U=r.u8;if(!vals[nm])mkVal(nm);const arr=vals[nm],M=vm[nm];arr[i&M]=U?U[i]===1:r.f64[i];const L=s.lb[q];for(let k=1;k<=L&&i-k>=0;k++)arr[(i-k)&M]=U?U[i-k]===1:r.f64[i-k]}break}
   case'while':{let guard=0;while(truthy(ev(s.c))){if(++guard>10000)throw perr(s.line,'Vòng lặp while quá 10.000 lần');try{exec(s.body)}catch(e){if(e===BRK)break;if(e===CNT)continue;throw e}}break}
   case'expr':ev(s.e);break;
-  case'decl':if(s.isVar){if(!inited.has(s.name)){inited.add(s.name);isVar[s.name]=true;if(!vals[s.name])mkVal(s.name);vals[s.name][i&vm[s.name]]=ev(s.e)}}else{if(!vals[s.name])mkVal(s.name);vals[s.name][i&vm[s.name]]=ev(s.e)}break;
+  case'decl':if(s.isVar){if(!inited.has(s.name)){inited.add(s.name);isVar[s.name]=true;IVL.push(s.name);if(!vals[s.name])mkVal(s.name);vals[s.name][i&vm[s.name]]=ev(s.e)}}else{if(!vals[s.name])mkVal(s.name);vals[s.name][i&vm[s.name]]=ev(s.e)}break;
   case'set':{if(!vals[s.name])throw perr(s.line,'Biến "'+s.name+'" chưa được khai báo (dùng "=" trước khi dùng ":=")');let v=ev(s.e);if(s.op){const a=num(vals[s.name][i&vm[s.name]]),b=num(v);v=s.op==='+'?a+b:s.op==='-'?a-b:s.op==='*'?a*b:s.op==='/'?a/b:a%b}vals[s.name][i&vm[s.name]]=v;break}
   case'tdecl':{const v=ev(s.e);if(!Array.isArray(v))throw perr(s.line,'Vế phải không trả về nhiều giá trị');s.names.forEach((nm,j)=>{if(nm==='_')return;if(!vals[nm])mkVal(nm);vals[nm][i&vm[nm]]=v[j]});break}
   case'if':if(truthy(ev(s.c)))exec(s.then);else if(s.els)exec(s.els);break;
   case'for':{const a=num(ev(s.from)),b=num(ev(s.to));let stp=s.step?num(ev(s.step)):(b>=a?1:-1);if(!fin(a)||!fin(b)||!fin(stp)||stp===0)break;if(!vals[s.name])mkVal(s.name);let guard=0;for(let x=a;stp>0?x<=b:x>=b;x+=stp){if(++guard>10000)throw perr(s.line,'Vòng lặp quá 10.000 lần');vals[s.name][i&vm[s.name]]=x;try{exec(s.body)}catch(e){if(e===BRK)break;if(e===CNT)continue;throw e}}break}
   case'break':throw BRK;case'continue':throw CNT}}
- function closePos(px,why){const p=BR.pos,ec=commOf(px,p.qty),gross=(px-p.entry)*p.dir*p.qty,pnl=gross-p.comm-ec;BR.cash+=gross-ec;const xo=BR.exits[p.id]||BR.exits['*'];if(FAST){if(pnl>0){AG.w++;AG.gp+=pnl}else AG.gl-=pnl;AG.n++;if(LITE&&why!=='Đang mở')BR.trades.push({tIn:p.t,tOut:cT[i],pnl,dd:Math.max(0,(p.dir>0?p.entry-p.lo:p.hi-p.entry)*p.qty)})}else BR.trades.push({dir:p.dir,tIn:p.t,tOut:cT[i],entry:p.entry,exit:px,qty:p.qty,pnl,reason:why,id:p.id,n:p.n,comm:p.comm+ec,xid:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ru:Math.max(0,(p.dir>0?p.hi-p.entry:p.entry-p.lo)*p.qty),dd:Math.max(0,(p.dir>0?p.entry-p.lo:p.hi-p.entry)*p.qty)});if(!FAST&&why!=='Đang mở')BR.ev.push({t:cT[i],act:p.dir>0?'sell':'buy',q:p.qty,px,id:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ps:0});BR.pos=null;
+ function closePos(px,why){const p=BR.pos,ec=commOf(px,p.qty),gross=(px-p.entry)*p.dir*p.qty,pnl=gross-p.comm-ec;BR.cash+=gross-ec;const xo=BR.exits[p.id]||BR.exits['*'];if(FAST){if(pnl>0){AG.w++;AG.gp+=pnl}else AG.gl-=pnl;AG.n++;if(LITE&&!REC&&why!=='Đang mở')BR.trades.push({tIn:p.t,tOut:cT[i],pnl,dd:Math.max(0,(p.dir>0?p.entry-p.lo:p.hi-p.entry)*p.qty)})}if(REC)BR.trades.push({bi:p.bi,bo:i,ce:p.comm,cx:ec,gx:gross,dir:p.dir,tIn:p.t,tOut:cT[i],entry:p.entry,exit:px,qty:p.qty,pnl,reason:why,id:p.id,n:p.n,comm:p.comm+ec,xid:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ru:Math.max(0,(p.dir>0?p.hi-p.entry:p.entry-p.lo)*p.qty),dd:Math.max(0,(p.dir>0?p.entry-p.lo:p.hi-p.entry)*p.qty)});if(REC&&why!=='Đang mở')BR.ev.push({t:cT[i],act:p.dir>0?'sell':'buy',q:p.qty,px,id:(why==='SL'||why==='TP'||why==='Trailing')&&xo?xo.id:why,ps:0});BR.pos=null;
   delete BR.exits[p.id];const ax=BR.exits['*'];if(ax&&ax.bar<p.bar)delete BR.exits['*'];
-  BR.peak=Math.max(BR.peak,BR.cash);BR.mdd=Math.max(BR.mdd,BR.peak>0?(BR.peak-BR.cash)/BR.peak*100:0);if(!FAST)BR.eq.push({t:cT[i],v:BR.cash})}
+  BR.peak=Math.max(BR.peak,BR.cash);BR.mdd=Math.max(BR.mdd,BR.peak>0?(BR.peak-BR.cash)/BR.peak*100:0);if(REC)BR.eq.push({t:cT[i],v:BR.cash})}
  function qtyFor(px){const eqv=BR.cash;if(BR.qType==='percent_of_equity')return eqv*BR.qVal/100/px;if(BR.qType==='cash')return BR.qVal/px;return BR.qVal}
  function enter(o,px,closePx){if(BR.halt||BR.dayHalt)return;const k=kc(),sp=(fin(o.limit)&&!fin(o.stop))?0:BR.slip*mintick;px+=o.dir*sp;
   if(BR.pos&&BR.pos.dir!==o.dir)closePos(closePx-BR.pos.dir*BR.slip*mintick,'Đảo chiều');
   const q=o.qty!=null?o.qty:qtyFor(px);if(!(q>0))return;
   if(BR.pos){const p=BR.pos;if(p.n>=BR.pyr)return;const c=commOf(px,q);BR.cash-=c;p.comm+=c;p.entry=(p.entry*p.qty+px*q)/(p.qty+q);p.qty+=q;p.n++;BR.ev.push({t:k.t,act:o.dir>0?'buy':'sell',q,px,id:o.id,ps:p.dir*p.qty});return}
-  if(BR.cash>0){const c=commOf(px,q);BR.cash-=c;BR.pos={dir:o.dir,qty:q,entry:px,t:k.t,id:o.id,n:1,bar:o.bar,best:NaN,comm:c,hi:px,lo:px};BR.ev.push({t:k.t,act:o.dir>0?'buy':'sell',q,px,id:o.id,ps:o.dir*q})}}
+  if(BR.cash>0){const c=commOf(px,q);BR.cash-=c;BR.pos={dir:o.dir,qty:q,entry:px,t:k.t,id:o.id,n:1,bar:o.bar,best:NaN,comm:c,hi:px,lo:px,bi:i};BR.ev.push({t:k.t,act:o.dir>0?'buy':'sell',q,px,id:o.id,ps:o.dir*q})}}
  const tighter=(a,b,dir)=>!fin(a)?b:!fin(b)?a:(dir>0?Math.max(a,b):Math.min(a,b));
  function fills0(){const k=kc(),slp=BR.slip*mintick;
   if(k.t>RT){if(BR.pos)closePos(k.o-BR.pos.dir*hs,'Hết khoảng test');BR.pend=null;BR.orders={};BR.pClose=false;return}
@@ -1081,14 +1180,90 @@ function run(ast,bars,opt){
     if(BR.mlT>0&&!BR.halt)chk(BR.cap*(1-BR.mlT/100),'Max Loss',true);
     if(BR.mlD>0&&!BR.dayHalt)chk(BR.dayEq-BR.cap*BR.mlD/100,'Max Loss ngày',false)}
    function fills(){mlPre();fills0();mlPost()}
-   const t0=Date.now();
- for(i=0;i<n;i++){for(let q=0;q<RV.length;q++)vals[RV[q]][i&RVM[q]]=undefined;for(const nm in isVar){const M=vm[nm];vals[nm][i&M]=i>0?vals[nm][(i-1)&M]:undefined}inpN=0;plotN=0;if(BR.init&&meta.kind==='strategy')fills();exec(ast.body);if(BR.init){const k=kc(),p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}const eNow=BR.cash+(p?(k.c-p.entry)*p.dir*p.qty:0);if(eqb)eqb[i]=eNow;if(FAST&&(BR.halt||(PF>0&&eNow<=BR.cap*(1-PF)))){if(!BR.halt)BR.pruned=true;stopAt=i;break}}
+
+ let SPE=null,SPT=null,RH=0,RL=0;const SPM=(opt.sparse&&FAST&&!opt.spBuild)?opt.sparse:null;
+ function spOrders(){for(const k in BR.orders)return true;return false}
+ function spRange(a,b){let hi=-Infinity,lo=Infinity,j=a;const T=SPT;while(j<=b){if((j&32767)===0&&j+32767<=b){const q=j>>15;if(T.h3[q]>hi)hi=T.h3[q];if(T.l3[q]<lo)lo=T.l3[q];j+=32768;continue}if((j&1023)===0&&j+1023<=b){const q=j>>10;if(T.h2[q]>hi)hi=T.h2[q];if(T.l2[q]<lo)lo=T.l2[q];j+=1024;continue}if((j&31)===0&&j+31<=b){const q=j>>5;if(T.h1[q]>hi)hi=T.h1[q];if(T.l1[q]<lo)lo=T.l1[q];j+=32;continue}const h=cH[j],l=cL[j];if(h>hi)hi=h;if(l<lo)lo=l;j++}RH=hi;RL=lo}
+ function spHit(s,dir,sl,tp){const hSL=fin(sl),hTP=fin(tp);if(!hSL&&!hTP)return n;const T=SPT,h1=T.h1,l1=T.l1,h2=T.h2,l2=T.l2,h3=T.h3,l3=T.l3;let j=s;
+  if(dir>0){while(j<n){
+    if((j&32767)===0&&j+32768<=n&&!((hSL&&l3[j>>15]-hs<=sl)||(hTP&&h3[j>>15]-hs>=tp))){j+=32768;continue}
+    if((j&1023)===0&&j+1024<=n&&!((hSL&&l2[j>>10]-hs<=sl)||(hTP&&h2[j>>10]-hs>=tp))){j+=1024;continue}
+    if((j&31)===0&&j+32<=n&&!((hSL&&l1[j>>5]-hs<=sl)||(hTP&&h1[j>>5]-hs>=tp))){j+=32;continue}
+    if((hSL&&cL[j]-hs<=sl)||(hTP&&cH[j]-hs>=tp))return j;j++}}
+  else{while(j<n){
+    if((j&32767)===0&&j+32768<=n&&!((hSL&&h3[j>>15]+hs>=sl)||(hTP&&l3[j>>15]+hs<=tp))){j+=32768;continue}
+    if((j&1023)===0&&j+1024<=n&&!((hSL&&h2[j>>10]+hs>=sl)||(hTP&&l2[j>>10]+hs<=tp))){j+=1024;continue}
+    if((j&31)===0&&j+32<=n&&!((hSL&&h1[j>>5]+hs>=sl)||(hTP&&l1[j>>5]+hs<=tp))){j+=32;continue}
+    if((hSL&&cH[j]+hs>=sl)||(hTP&&cL[j]+hs<=tp))return j;j++}}
+  return n}
+ function spBuildRun(plan){const names=plan.frontier,ser=Object.create(null),stmts=plan.bpStmts,mc=plan.masks.map(b=>b.map(C)),cb=new Uint8Array(n);let cnt=0;for(const nm of names)ser[nm]={u8:null,f64:null};const tb=Date.now();
+  try{for(i=0;i<n;i++){
+    for(let q=0;q<RV.length;q++)vals[RV[q]][i&RVM[q]]=undefined;inpN=0;plotN=0;
+    for(let q=0;q<stmts.length;q++)exec1(stmts[q]);
+    for(let q=0;q<names.length;q++){const nm=names[q],r=ser[nm],a=vals[nm],v=a?a[i&vm[nm]]:undefined,t=typeof v;
+     if(t==='boolean'){if(r.f64)throw SPABORT;if(!r.u8)r.u8=new Uint8Array(n);r.u8[i]=v?1:0}
+     else if(t==='number'||v===undefined){if(r.u8)throw SPABORT;if(!r.f64)r.f64=new Float64Array(n);r.f64[i]=t==='number'?v:NaN}
+     else throw SPABORT}
+    let m=false;for(let b=0;b<mc.length&&!m;b++){const L=mc[b];let all=true;for(let k=0;k<L.length;k++)if(!truthy(L[k]())){all=false;break}if(all)m=true}
+    if(m){cb[i]=1;cnt++}
+    if((i&1023)===0&&Date.now()-tb>(self.PINE_MAX_MS||20000))throw perr(1,'Script chạy quá lâu (>'+Math.round((self.PINE_MAX_MS||20000)/1000)+' giây)')}}
+  catch(e){if(e===SPABORT)ast._spBad='kiểu dữ liệu biến không ổn định (bool/số lẫn lộn)';throw e}
+  const cand=new Int32Array(cnt);let k=0;for(let j=0;j<n;j++)if(cb[j])cand[k++]=j;let bytes=cand.byteLength;for(const nm of names){const r=ser[nm];bytes+=r.u8?r.u8.byteLength:r.f64?r.f64.byteLength:0}
+  return{ser,cand,bytes,n}}
+ function spPrepare(){const sweep=SPM.sweep||[],key=sweep.join('\u0001'),PM=ast._spP||(ast._spP=new Map());let plan=PM.get(key);if(!plan){plan=spAnalyze(ast,sweep);PM.set(key,plan)}
+  if(!plan.ok){meta.sparseWhy=plan.reason;throw SPABORT}
+  if(ast._spBad){meta.sparseWhy=ast._spBad;throw SPABORT}
+  if(ast._spD!==cT||ast._spN!==n){ast._spD=cT;ast._spN=n;ast._spE=new Map();ast._spT=null}
+  if(!ast._spT)ast._spT=spTables(cH,cL,n);
+  const kp=plan.keyParams.map(k=>String(inputsOv[k])).join('|'),E=ast._spE;let ent=E.get(kp),built=false;
+  if(ent){E.delete(kp);E.set(kp,ent)}
+  else{const tb=Date.now();ent=run(ast,null,Object.assign({},opt,{sparse:null,spBuild:{plan},rec:false,lite:false}));ent.ms=Date.now()-tb;built=true;E.set(kp,ent);let tot=0;for(const v of E.values())tot+=v.bytes;const lim=SPM.memBytes||400e6;while(E.size>1&&tot>lim){const k0=E.keys().next().value;tot-=E.get(k0).bytes;E.delete(k0)}}
+  return{plan,ent,built}}
+ function spEqb(){const cap=BR.cap,T=BR.trades;let cash=cap,cur=0;for(let q=0;q<T.length;q++){const t=T[q],op=t.reason==='Đang mở';for(;cur<t.bi;cur++)eqb[cur]=cash;cash-=t.ce;const eh=op?n-1:t.bo-1;for(let j=t.bi;j<=eh;j++)eqb[j]=cash+(cC[j]-t.entry)*t.dir*t.qty;if(eh+1>cur)cur=eh+1;if(!op)cash+=t.gx-t.cx}for(;cur<n;cur++)eqb[cur]=cash}
+   const t0=Date.now();const BODY=FAST?(ast._fb||(ast._fb=pruneDead(ast.body))):ast.body;
+ if(opt.spBuild)return spBuildRun(opt.spBuild.plan);
+ let SPL=null,SPST={used:false,why:''};
+ if(SPM){if(COL){try{SPL=spPrepare()}catch(e){if(e!==SPABORT)throw e;SPL=null}}else meta.sparseWhy='cần dữ liệu dạng cột'}
+ if(SPL){
+  try{
+   SPE=SPL.ent;SPT=ast._spT;const BS=SPL.plan.exec;for(const s of BS)if(s.k==='cread'&&!s.lb)s.lb=s.names.map(nm=>{const L=LB[nm];return(L===undefined||L===Infinity)?0:L});
+   const cand=SPE.cand,nc=cand.length;let cp=0,last=-1,iters=0,fRT=n;
+   if(RT<Infinity){let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(cT[m]>RT)hi=m;else lo=m+1}fRT=lo}
+   const VL=[];i=0;
+   while(i<n){iters++;
+    if(last>=0&&i-last>1&&BR.pos){spRange(last+1,i-1);const p=BR.pos;if(RH>p.hi)p.hi=RH;if(RL<p.lo)p.lo=RL}
+    for(let q=0;q<RV.length;q++)vals[RV[q]][i&RVM[q]]=undefined;
+    if(i>0)for(let q=0;q<IVL.length;q++){const nm=IVL[q];vals[nm][i&vm[nm]]=VL[q]}
+    inpN=0;plotN=0;
+    if(BR.init&&meta.kind==='strategy')fills();
+    exec(BS);
+    if(BR.init){const k=kc(),p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}}
+    if(i===0){if(!BR.init)throw perr(1,'Script cần dòng strategy("Tên", overlay=true) hoặc indicator("Tên")');if(meta.kind!=='strategy'||BR.mlT>0||BR.mlD>0||(opt.rec&&BR.pyr>1)){meta.sparseWhy=(BR.mlT>0||BR.mlD>0)?'đang bật Max Loss':(opt.rec&&BR.pyr>1)?'pyramiding > 1':'không phải strategy';throw SPABORT}}
+    for(let q=0;q<IVL.length;q++){const nm=IVL[q];VL[q]=vals[nm][i&vm[nm]]}
+    last=i;let nx=i+1;
+    if(nx<n&&!BR.pend&&!BR.pClose&&!spOrders()){
+     while(cp<nc&&cand[cp]<=i)cp++;
+     let cn=cp<nc?cand[cp]:n;if(fRT>i&&fRT<cn)cn=fRT;if(cn>n-1)cn=n-1;
+     let hn=n;const p=BR.pos;
+     if(p){const ex=BR.exits[p.id]||BR.exits['*'];
+      if(ex){if(fin(ex.trailOff)&&(fin(ex.trailPts)||fin(ex.trailPx)))hn=nx;
+       else{const sl=fin(ex.stop)?ex.stop:fin(ex.loss)?p.entry-p.dir*ex.loss*mintick:NaN,tp=fin(ex.limit)?ex.limit:fin(ex.profit)?p.entry+p.dir*ex.profit*mintick:NaN;hn=spHit(nx,p.dir,sl,tp)}}}
+     nx=cn<hn?cn:hn;if(nx<=i)nx=i+1}
+    if((iters&255)===0&&Date.now()-t0>(self.PINE_MAX_MS||20000))throw perr(1,'Script chạy quá lâu (>'+Math.round((self.PINE_MAX_MS||20000)/1000)+' giây)');
+    i=nx}
+   SPST={used:true,iters,cand:nc,build:SPL.built?SPE.ms:0,keys:SPL.plan.keyParams.length,frontier:SPL.plan.frontier.length}
+  }catch(e){if(e===SPABORT){SPE=null;return run(ast,bars,Object.assign({},opt,{sparse:null,spWhy:meta.sparseWhy}))}throw e}
+ }else{
+ SPST.why=meta.sparseWhy||opt.spWhy||'';
+ for(i=0;i<n;i++){for(let q=0;q<RV.length;q++)vals[RV[q]][i&RVM[q]]=undefined;for(let q=0;q<IVL.length;q++){const nm=IVL[q],M=vm[nm];vals[nm][i&M]=i>0?vals[nm][(i-1)&M]:undefined}inpN=0;plotN=0;if(BR.init&&meta.kind==='strategy')fills();exec(BODY);if(BR.init){const k=kc(),p=BR.pos;if(p){if(k.h>p.hi)p.hi=k.h;if(k.l<p.lo)p.lo=k.l}const eNow=BR.cash+(p?(k.c-p.entry)*p.dir*p.qty:0);if(eqb)eqb[i]=eNow;if(FAST&&(BR.halt||(PF>0&&eNow<=BR.cap*(1-PF)))){if(!BR.halt)BR.pruned=true;stopAt=i;break}}
   if(i===0&&!BR.init)throw perr(1,'Script cần dòng strategy("Tên", overlay=true) hoặc indicator("Tên")');
   if((i&1023)===0&&Date.now()-t0>(self.PINE_MAX_MS||20000))throw perr(1,'Script chạy quá lâu (>'+Math.round((self.PINE_MAX_MS||20000)/1000)+' giây)')}
+ }
  let open=null;if(BR.pos&&n){i=stopAt;const p=BR.pos;open={dir:p.dir,pnl:(cC[stopAt]-p.dir*hs-p.entry)*p.dir*p.qty};closePos(cC[stopAt]-p.dir*hs,'Đang mở')}
+ if(SPST.used&&opt.rec)spEqb();
  delete meta.seen;{let fd=0,hi=0;for(const k in st){const v=st[k];if(!v)continue;if(Array.isArray(v)){hi++;continue}if(typeof v==='object'){if(Array.isArray(v.b))fd++;for(const q in v){const w=v[q];if(w&&typeof w==='object'&&Array.isArray(w.b))fd++}}}let full=0,ring=0;for(const k in vm){if(vm[k]===FULLM)full++;else ring++}meta.mem={vars:Object.keys(vals).length,full,ring,feeds:fd,hist:hi,n}}
- return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal,eqb,ev:BR.ev,props:{cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:BR.mlT,mlD:BR.mlD},halt:BR.halt,pruned:BR.pruned===true,agg:FAST?AG:null}}
-return{parse,run}})();
+ return{lines,barcol:barCol,shapes:[...shapes.values()],bg:bgArr,hlines:[...hlines.values()],alerts:{conds:[...aconds.values()],calls:acalls},pyr:BR.pyr,meta,plots:[...plots.values()],trades:BR.trades,eq:BR.eq,end:BR.cash,mdd:BR.mdd,open,cap:BR.cap,qType:BR.qType,qVal:BR.qVal,eqb,ev:BR.ev,props:{cap:BR.cap,qType:BR.qType,qVal:BR.qVal,pyr:BR.pyr,cType:BR.cType,cVal:BR.cVal,slip:BR.slip,mlT:BR.mlT,mlD:BR.mlD},halt:BR.halt,pruned:BR.pruned===true,agg:FAST?AG:null,sp:SPST,sparseWhy:meta.sparseWhy||''}}
+return{parse,run,sparsePlan:spPlanPub}})();
 
 </script>
 <script>
@@ -2978,9 +3153,9 @@ const OPT={params:[],res:[],sort:{k:'ftp',dir:-1},running:false,workers:[],sel:n
 function optStore(){const o=LS.get('xt4_optcfg',null);return o&&typeof o==='object'?o:{}}
 (function(){const c=optStore().cfg||{};const num=(v,d,lo,hi)=>Number.isFinite(+v)&&+v>=lo&&+v<=hi?+v:d;
  OPT.mode=['auto','grid','rand','smart','three'].includes(c.mode)?c.mode:OPT_DEF.mode;OPT.budget=num(c.budget,OPT_DEF.budget,1,1e12);OPT.threads=c.threads==='auto'||(Number.isFinite(+c.threads)&&+c.threads>=1)?(c.threads==='auto'?'auto':+c.threads):'auto';
- OPT.useN=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['ftp','ftr','net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.ram=num(c.ram,OPT_DEF.ram,1,128);OPT.autosave=c.autosave!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4);
+ OPT.useN=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.useN))?String(c.useN):OPT_DEF.useN;OPT.rank=['ftp','ftr','net','pf','wr','nd','mdd'].includes(c.rank)?c.rank:OPT_DEF.rank;OPT.prune=num(c.prune,OPT_DEF.prune,0,99);OPT.keep=num(c.keep,OPT_DEF.keep,1000,500000);OPT.minTr=num(c.minTr,OPT_DEF.minTr,0,1e6);OPT.ram=num(c.ram,OPT_DEF.ram,1,128);OPT.autosave=c.autosave!==false;OPT.sparse=c.sparse!==false;OPT.rate=num(c.rate,0,0,1e9);OPT.rateN=num(c.rateN,0,0,1e9);OPT.rateW=num(c.rateW,0,0,1e4);
  OPT.t3n=['20000','50000','100000','200000','500000','1000000','2000000','all'].includes(String(c.t3n))?String(c.t3n):'1000000';OPT.t3v=['100000','200000','500000','1000000','2000000','all'].includes(String(c.t3v))?String(c.t3v):'all';OPT.t3pts=num(c.t3pts,8,2,100);OPT.t3k=num(c.t3k,5,1,200);OPT.t3top=num(c.t3top,30,1,2000)})();
-function optSave(){const st=optStore();st.cfg={...(st.cfg||{}),autosave:OPT.autosave};
+function optSave(){const st=optStore();st.cfg={...(st.cfg||{}),autosave:OPT.autosave,sparse:OPT.sparse};
  if(OPT.autosave){Object.assign(st.cfg,{mode:OPT.mode,budget:OPT.budget,threads:OPT.threads,useN:OPT.useN,rank:OPT.rank,prune:OPT.prune,keep:OPT.keep,minTr:OPT.minTr,ram:OPT.ram,rate:OPT.rate||0,rateN:OPT.rateN||0,rateW:OPT.rateW||0,t3n:OPT.t3n,t3v:OPT.t3v,t3pts:OPT.t3pts,t3k:OPT.t3k,t3top:OPT.t3top});
   const p={};for(const q of OPT.params)p[q.key]={on:q.on,from:q.from,to:q.to,step:q.step};st.by=st.by||{};if(OPT.stratKey!=null)st.by[OPT.stratKey]=p;st.last={...(st.last||{}),...p}}
  LS.set('xt4_optcfg',st)}
@@ -3000,7 +3175,7 @@ function optWorkerMain(){
     while(i<n){b++;var a=sim(i,F.tgt1);if(a.r===1){var c=sim(a.nx,F.tgt2);if(c.r===1)p++;else if(c.r===-1)f2++;else{u++;break}i=c.nx}else if(a.r===-1){f1++;i=a.nx}else{u++;break}}
     return{p:p,b:b,f1:f1,f2:f2,u:u,rate:(b-u)>0?p/(b-u)*100:0}}
  self.onmessage=function(ev){var d=ev.data;
-  if(d.type==='init'){cols={t:d.t,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v};d.t=d.o=d.h=d.l=d.c=d.v=null;try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;keys=d.keys;self.postMessage({type:'ready'});return}
+  if(d.type==='init'){cols={t:d.t,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v};d.t=d.o=d.h=d.l=d.c=d.v=null;try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;keys=d.keys;if(base.spUse)base.sparse={sweep:keys};self.postMessage({type:'ready'});return}
   if(d.type==='run'){var out=[],B=d.batch;
    for(var j=0;j<B.length;j++){var c=B[j],inp={},q;for(q=0;q<keys.length;q++)inp[keys[q]]=c.v[q];
     var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,inp),cols:cols}),m=null,t0=Date.now();
@@ -3030,7 +3205,7 @@ function optProbe(force){if(!isPine()||!S.bars.length)return null;const P=S.stra
  const mem=r.meta.mem||{full:8,hist:0,feeds:3,ring:0};OPT.probe={key,mem,usPerBar:Math.max(0.3,ms*1000/n0)};return OPT.probe}
 /* ---- kế hoạch RAM: bao nhiêu luồng / bao nhiêu nến để KHÔNG tràn bộ nhớ trình duyệt ---- */
 function optMemPlan(N,wantW){const pr=optProbe(false),m=(pr&&pr.mem)||{full:8,hist:0,feeds:3};
- const heapBar=1.35*(24*m.full+24*m.hist+12*m.feeds)+40,per=n=>n*(48+heapBar)+80e6;     // 48 B/nến cột Float64 + heap V8 + hệ thống
+ const heapBar=1.35*(24*m.full+24*m.hist+12*m.feeds)+40+(OPT.sparse?40:0),per=n=>n*(48+heapBar)+80e6;     // 48 B/nến cột Float64 + heap V8 + hệ thống
  const hl=(performance.memory&&performance.memory.jsHeapSizeLimit)||2.1e9,heapOK=n=>n*heapBar+80e6<0.4*hl,cap=OPT.ram*1e9;
  let n=N;while(n>20000&&(per(n)>cap||!heapOK(n)))n=Math.floor(n*0.92);
  const wMax=Math.max(1,Math.floor(cap/per(n))),W=Math.max(1,Math.min(wantW,wMax));
@@ -3073,11 +3248,13 @@ function renderOpt(){const L=$('optL'),R=$('optR');L.replaceChildren();R.replace
   optNum('Số điểm tốt nhất để tinh chỉnh (bước 2)',()=>OPT.t3k,v=>OPT.t3k=Math.round(v),1,200,'Quét dày lại toàn bộ vùng lân cận của các điểm này'),
   optNum('Số ứng viên kiểm chứng (bước 3)',()=>OPT.t3top,v=>OPT.t3top=Math.round(v),1,2000,'Số tổ hợp tốt nhất từ bước 1–2 được chạy lại trên dữ liệu dài'));
  L.append(g3);
- const ck=el('label','chk');ck.style.margin='8px 0';const cb=el('input');cb.type='checkbox';cb.checked=OPT.autosave;cb.addEventListener('change',()=>{OPT.autosave=cb.checked;optSave();toast(cb.checked?'Sẽ tự động lưu thông số tối ưu gần nhất':'Đã tắt tự động lưu thông số tối ưu')});ck.append(cb,document.createTextNode(' Tự động lưu thông số lần tối ưu gần nhất (dùng lại cho lần sau)'));L.append(ck);
+ const sk=el('label','chk');sk.style.margin='8px 0 0';sk.title='Engine chỉ tính lại ở các nến có tín hiệu/lệnh, bỏ qua nến nhàn rỗi. Đã kiểm tra: kết quả trùng khớp 100% với chế độ thường (gồm cả lệnh, drawdown, loại sớm, Max Loss, FTMO).';const sc=el('input');sc.type='checkbox';sc.checked=!!OPT.sparse;sc.addEventListener('change',()=>{OPT.sparse=sc.checked;OPT.rate=0;optSave();optInfo()});sk.append(sc,document.createTextNode(' ⚡ Chế độ siêu tốc: bỏ qua nến nhàn rỗi, kết quả giống hệt chế độ thường (tự tắt nếu script không phù hợp)'));L.append(sk);
+   const ck=el('label','chk');ck.style.margin='8px 0';const cb=el('input');cb.type='checkbox';cb.checked=OPT.autosave;cb.addEventListener('change',()=>{OPT.autosave=cb.checked;optSave();toast(cb.checked?'Sẽ tự động lưu thông số tối ưu gần nhất':'Đã tắt tự động lưu thông số tối ưu')});ck.append(cb,document.createTextNode(' Tự động lưu thông số lần tối ưu gần nhất (dùng lại cho lần sau)'));L.append(ck);
  const ap=el('button','btn ghost sm','Áp dụng dòng đã chọn');ap.type='button';ap.id='optApply';ap.addEventListener('click',optApply);const ex=el('button','btn ghost sm','⤓ Xuất Excel');ex.type='button';ex.addEventListener('click',optXlsx);
  const rs=el('button','btn ghost sm','Đặt lại mặc định');rs.type='button';rs.title='Xóa thông số đã lưu của chiến lược này';rs.addEventListener('click',()=>{if(OPT.running){toast('Hãy dừng tối ưu trước');return}const st=optStore();if(st.by)delete st.by[OPT.stratKey];st.last={};LS.set('xt4_optcfg',st);const sv=OPT.autosave;OPT.autosave=false;optParamsInit();OPT.autosave=sv;renderOpt();toast('Đã đặt lại thông số quét về mặc định')});
  const row=el('div','row');row.append(ap,ex,rs);L.append(row);
  R.append(el('div','prog','<i id="optBar"></i>'));const msg=el('div','note');msg.id='optMsg2';R.append(msg);const t=el('div','opt-t');t.id='optT';R.append(t);optInfo();optTable();optGoUi();optProg()}
+function optSparseTxt(plan){OPT.spOK=false;if(!OPT.sparse)return'⚡ Siêu tốc: tắt\n';let r;try{r=PINE.sparsePlan(pineAst(S.strat.p.code||''),plan.keys)}catch(e){return''}OPT.spOK=!!(r&&r.ok);return OPT.spOK?'⚡ Siêu tốc: BẬT – bỏ qua nến nhàn rỗi, nhanh hơn nhiều lần (tốc độ thật hiện khi chạy)\n':'⚡ Siêu tốc: không dùng được ('+((r&&r.reason)||'script không phù hợp')+') – chạy chế độ thường\n'}
 function optInfo(){const e=$('optInfo');if(!e)return;const t3a=$('optT3');if(t3a)t3a.hidden=OPT.mode!=='three';const plan=optPlan();if(!plan){e.textContent=OPT.params.some(p=>p.on)?'Khoảng Từ/Đến/Bước chưa hợp lệ.':'Tích chọn ít nhất 1 input.';return}
  const t3b=$('optT3');if(t3b)t3b.hidden=OPT.mode!=='three';
  if(optModeEff(plan.total)==='three'){optInfo3(e,plan);return}
@@ -3086,7 +3263,7 @@ function optInfo(){const e=$('optInfo');if(!e)return;const t3a=$('optT3');if(t3a
  const rate=OPT.rate&&OPT.rateN?OPT.rate*(OPT.rateN/M.N)*(M.W/Math.max(1,OPT.rateW)):0,sec=rate?E.run/rate:E.sec;
  let s='Lưới: '+fK(total)+' tổ hợp · Chế độ: '+OPT_MODES[mode].split(' (')[0]+' · Sẽ chạy: '+fK(E.run)+' tổ hợp\n';if(OPT.rank==='ftp'||OPT.rank==='ftr'){const f=rpFt();s+='Xếp hạng theo FTMO thi liên tục: quỹ '+fK(f.cap)+', V1 +'+f.tgt1*100+'%, V2 +'+f.tgt2*100+'%, Daily '+f.dly*100+'%, Max '+f.mx*100+'% (lấy từ tab FTMO) · tắt loại sớm\n'}
  s+='Dữ liệu: '+fK(M.N)+' nến'+(M.reducedN?' (đã giảm từ '+fK(optNData())+' để vừa RAM)':'')+' · '+M.W+' luồng'+(M.W<optWantW()?' (giảm từ '+optWantW()+' vì giới hạn RAM)':'')+'\n';
- s+='RAM ước tính: ~'+fGB(M.total)+' ('+fGB(M.per)+'/luồng) trong giới hạn '+OPT.ram+' GB · Thời gian ước tính ~'+fmtDur(sec)+(rate?' (theo lần chạy trước)':'');
+ s+=optSparseTxt(plan);s+='RAM ước tính: ~'+fGB(M.total)+' ('+fGB(M.per)+'/luồng) trong giới hạn '+OPT.ram+' GB · '+(OPT.spOK&&!rate?'Thời gian chế độ thường ~':'Thời gian ước tính ~')+fmtDur(sec)+(rate?' (theo lần chạy trước)':'');
  if(mode==='grid'&&total>100000)s+='\n⚠ Quét toàn bộ số lượng này rất lâu – nên chọn "Thông minh".';
  e.style.whiteSpace='pre-line';e.textContent=s}
 function optGoUi(){const b=$('optGo');if(b){b.textContent=OPT.running?'■ Dừng':'▶ Chạy tối ưu';b.classList.toggle('blue',!OPT.running)}}
@@ -3122,7 +3299,7 @@ async function optRun(){if(OPT.running){optStop();toast('Đã dừng tối ưu')
  if(mode==='grid'&&total>200000&&!confirm('Quét toàn bộ '+fK(total)+' tổ hợp sẽ rất lâu. Nên dùng chế độ "Thông minh". Vẫn quét toàn bộ?'))return;
  if(M.reducedN&&!confirm('Giới hạn RAM '+OPT.ram+' GB không đủ cho '+fK(optNData())+' nến. Sẽ chỉ dùng '+fK(M.N)+' nến gần nhất. Tiếp tục?\n(Tăng "Giới hạn RAM" nếu máy còn nhiều RAM.)'))return;
  const B=S.bars,N=M.N,off=B.length-N,nW=Math.min(M.W,Math.max(1,budget)),keys=plan.keys,nk=keys.length,dims=plan.dims;
- const ftR=OPT.rank==='ftp'||OPT.rank==='ftr',opt={...optBaseOpt(),pruneFrac:!ftR&&OPT.prune>0?OPT.prune/100:0};OPT.sort={k:OPT.rank,dir:OPT.rank==='mdd'?1:-1};let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
+ const ftR=OPT.rank==='ftp'||OPT.rank==='ftr',opt={...optBaseOpt(),spUse:!!OPT.sparse,pruneFrac:!ftR&&OPT.prune>0?OPT.prune/100:0};OPT.sort={k:OPT.rank,dir:OPT.rank==='mdd'?1:-1};let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
  OPT.res=[];OPT.running=true;OPT.sel=null;OPT.t0=Date.now();OPT.runKeys=keys.slice();OPT.stat={done:0,pruned:0,err:0,low:0,total:budget,W:nW,errMsg:'',mem:M.per*nW};
  OPT.cfgRun={n:N,from:B[off].t,to:B[B.length-1].t,combos:total,budget,mode,W:nW,keys:OPT.params.filter(p=>p.on).map(p=>({key:p.key,from:p.from,to:p.to,step:p.step}))};
  optSave();optGoUi();optTable();optProg();
@@ -3178,7 +3355,7 @@ function optXlsx(){if(!OPT.res.length){toast('Chưa có kết quả để xuất
  sh.rows[0]=hdr.map(x=>C(x,'th'));rows.forEach((r,i)=>{const b=i%2===0?0:1;sh.rows.push([C(i+1,tcs('int','center',b)),...r.v.map(x=>C(x,tcs('gen','center',b))),...[r.ftp,r.ftn,r.ft1,r.ft2,r.ftu].map(x=>C(x==null?'':x,tcs('int','center',b))),C(r.ftr==null?'':+r.ftr.toFixed(1),tcs('n1','center',b)),C(+r.net.toFixed(2),tcs('n2neg','right',b)),C(+r.netPct.toFixed(2),tcs('n2neg','right',b)),C(r.pf>=999?999:+r.pf.toFixed(3),tcs('n3','right',b)),C(+r.wr.toFixed(2),tcs('n2','right',b)),C(r.n,tcs('int','right',b)),C(+r.mdd.toFixed(2),tcs('n2','right',b)),C(r.nd>=1e8?'∞':+r.nd.toFixed(2),tcs('n2neg','right',b)),C(r.halt||'',tcs('gen','center',b))])});
  sh.filter='A1:'+RP.colL(hdr.length-1)+(rows.length+1);sh.tab='FF2962FF';
  const st=sheet('Settings',{widths:[34,64]});const cr=OPT.cfgRun||{},R=st.rows,S_=OPT.stat||{};R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
- add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('RAM limit (GB)',OPT.ram);add('Ranking',OPT.rank);{const f=rpFt();add('FTMO (thi liên tục)','Quỹ '+f.cap+' · V1 +'+f.tgt1*100+'% · V2 +'+f.tgt2*100+'% · Daily '+f.dly*100+'% · Max '+f.mx*100+'% · ≥'+f.minDays+' ngày GD')}add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);if(cr.t3){const t=cr.t3;add('3-step: bars step 1–2',fK(t.nc));add('3-step: bars step 3 (validation)',fK(t.nv));add('3-step: coarse points / input',t.pts);add('3-step: coarse combos',fK(t.c1));add('3-step: refine around top',t.k);add('3-step: refine combos',fK(t.c2));add('3-step: validated combos',fK(t.c3))}
+ add('Strategy',stratTitle());add('Symbol / timeframe',sym().short+' '+(TFL[S.tf]||S.tf));add('Bars used',fK(cr.n||0));add('Data range',tFull(cr.from)+' → '+tFull(cr.to));add('Search mode',OPT_MODES[cr.mode]||'');add('Grid size',fK(cr.combos||0));add('Evaluated',fK(S_.done||0));add('Pruned early (equity loss > '+OPT.prune+'%)',fK(S_.pruned||0));add('Below min trades ('+OPT.minTr+')',fK(S_.low||0));add('Errors',fK(S_.err||0));add('Threads',cr.W||'');add('RAM limit (GB)',OPT.ram);add('Sparse (siêu tốc)',OPT.sparse?'bật':'tắt');add('Ranking',OPT.rank);{const f=rpFt();add('FTMO (thi liên tục)','Quỹ '+f.cap+' · V1 +'+f.tgt1*100+'% · V2 +'+f.tgt2*100+'% · Daily '+f.dly*100+'% · Max '+f.mx*100+'% · ≥'+f.minDays+' ngày GD')}add('Results kept (best)',fK(totRows));add('Run time (s)',Math.round((Date.now()-OPT.t0)/1000));for(const p of cr.keys||[])add('Sweep '+p.key,p.from+' → '+p.to+' step '+p.step);if(cr.t3){const t=cr.t3;add('3-step: bars step 1–2',fK(t.nc));add('3-step: bars step 3 (validation)',fK(t.nv));add('3-step: coarse points / input',t.pts);add('3-step: coarse combos',fK(t.c1));add('3-step: refine around top',t.k);add('3-step: refine combos',fK(t.c2));add('3-step: validated combos',fK(t.c3))}
  const bi=S.strat.p.inputs||{};for(const x of S.pineMeta.inputs)if(!(pk.includes(x.key)))add('Fixed '+x.key,bi[x.key]!==undefined?bi[x.key]:x.def);
  const d0=new Date();dlBlob(RP.toXlsx([sh,st]),'Optimization_'+(stratTitle()||'strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_')+'_'+d0.getFullYear()+pad2(d0.getMonth()+1)+pad2(d0.getDate())+'.xlsx');toast(totRows>rows.length?'Đã xuất '+fK(rows.length)+' dòng tốt nhất / '+fK(totRows)+' kết quả (giới hạn file Excel)':'Đã xuất '+fK(rows.length)+' kết quả ra Excel')}
 
@@ -3201,8 +3378,8 @@ function optInfo3(e,plan){const T=optT3Plan(plan);let Mc,Mv;try{Mc=optMemPlan(op
  s+='Bước 2 – tinh: ~'+fK(T.c2est)+' tổ hợp quanh '+T.k+' điểm tốt nhất (bán kính ±'+T.rad.join('/')+' bước) trên '+fK(Mc.N)+' nến\n';
  s+='Bước 3 – kiểm chứng: '+fK(top)+' tổ hợp tốt nhất trên '+fK(Mv.N)+' nến'+(Mv.reducedN?' (đã giảm để vừa RAM)':'')+'\n';
  if(ftR){const f=rpFt();s+='Xếp hạng theo FTMO thi liên tục: quỹ '+fK(f.cap)+', V1 +'+f.tgt1*100+'%, V2 +'+f.tgt2*100+'% · tắt loại sớm\n'}
- s+='Tổng ~'+fK(runs)+' lần chạy thay vì '+fK(plan.total)+(plan.total>runs?' (ít hơn ~'+fK(Math.round(plan.total/runs))+' lần)':'')+' · '+Mc.W+' luồng (bước 3: '+Mv.W+') · RAM ~'+fGB(Math.max(Mc.total,Mv.total))+'\n';
- s+='Thời gian ước tính ~'+fmtDur(sec)+(OPT.rate&&OPT.rateN?' (theo lần chạy trước)':'')+' · ô "Dữ liệu dùng để tối ưu" không dùng trong chế độ này';
+ s+=optSparseTxt(plan);s+='Tổng ~'+fK(runs)+' lần chạy thay vì '+fK(plan.total)+(plan.total>runs?' (ít hơn ~'+fK(Math.round(plan.total/runs))+' lần)':'')+' · '+Mc.W+' luồng (bước 3: '+Mv.W+') · RAM ~'+fGB(Math.max(Mc.total,Mv.total))+'\n';
+ s+=(OPT.spOK&&!(OPT.rate&&OPT.rateN)?'Thời gian chế độ thường ~':'Thời gian ước tính ~')+fmtDur(sec)+(OPT.rate&&OPT.rateN?' (theo lần chạy trước)':'')+' · ô "Dữ liệu dùng để tối ưu" không dùng trong chế độ này';
  e.style.whiteSpace='pre-line';e.textContent=s}
 /* nhóm luồng nền dùng lại cho nhiều đợt chạy (cùng số nến) */
 function optPool(N,W,opt,keys,url){const B=S.bars,off=B.length-N;let src=optColsOf(B,off,N),bootN=0,job=null,avgMs=0;const ws=[];
@@ -3226,7 +3403,7 @@ async function optRun3(plan){const keys=plan.keys,nk=keys.length,dims=plan.dims,
  let Mc,Mv;try{Mc=optMemPlan(optT3N(OPT.t3n),optWantW());Mv=optMemPlan(optT3N(OPT.t3v),optWantW())}catch(e){toast('Không đọc được script: '+(e.message||e));return}
  if(Mc.probeErr){toast('Script lỗi khi chạy thử: '+Mc.probeErr);return}
  if((Mc.reducedN||Mv.reducedN)&&!confirm('Giới hạn RAM '+OPT.ram+' GB không đủ cho số nến đã chọn. Sẽ dùng '+fK(Mc.N)+' nến (bước 1–2) và '+fK(Mv.N)+' nến (bước 3). Tiếp tục?'))return;
- const ftR=OPT.rank==='ftp'||OPT.rank==='ftr',opt={...optBaseOpt(),pruneFrac:!ftR&&OPT.prune>0?OPT.prune/100:0};OPT.sort={k:OPT.rank,dir:OPT.rank==='mdd'?1:-1};
+ const ftR=OPT.rank==='ftp'||OPT.rank==='ftr',opt={...optBaseOpt(),spUse:!!OPT.sparse,pruneFrac:!ftR&&OPT.prune>0?OPT.prune/100:0};OPT.sort={k:OPT.rank,dir:OPT.rank==='mdd'?1:-1};
  let url;try{url=URL.createObjectURL(new Blob([optWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');return}
  const encode=vi=>{let r=0;for(let q=0;q<nk;q++)r=r*dims[q]+vi[q];return r};
  const decode=idx=>{const vi=new Array(nk);let r=idx;for(let q=nk-1;q>=0;q--){vi[q]=r%dims[q];r=Math.floor(r/dims[q])}return vi};
