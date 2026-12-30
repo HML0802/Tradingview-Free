@@ -2247,7 +2247,7 @@ const lMon=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()
 function isoWk(ms){const d=new Date(ms),t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())),dn=(t.getUTCDay()+6)%7,mon=new Date(t);mon.setUTCDate(t.getUTCDate()-dn);t.setUTCDate(t.getUTCDate()-dn+3);const ft=new Date(Date.UTC(t.getUTCFullYear(),0,4)),w=1+Math.round(((t-ft)/864e5-3+((ft.getUTCDay()+6)%7))/7);return{y:t.getUTCFullYear(),w,mon:mon.getTime()/864e5+25569}}
 
 /* ---------- định dạng số & kiểu ô ---------- */
-const NF={gen:'General',gneg:'General;[Red]\\-General',int:'0',n1:'0.0',n2:'0.00',n3:'0.000',n2neg:'#,##0.00;[Red]\\-#,##0.00',thou:'#,##0',pct0:'0%',pct1:'0.0%;[Red]\\-0.0%;\\-',pct2:'0.00%',usd2:'\\$#,##0.00;[Red]"($"#,##0.00\\);\\-',usd0:'\\$#,##0;[Red]"($"#,##0\\);\\-',vnd:'_(* #,##0_);_(* \\(#,##0\\);_(* \\-??_);_(@_)',eur:'#,##0" €"',dt:'yyyy\\-mm\\-dd\\ hh:mm',d:'yyyy\\-mm\\-dd'};
+const NF={gen:'General',gneg:'General;[Red]\\-General',int:'0',n1:'0.0',n2:'0.00',n3:'0.000',n2neg:'#,##0.00;[Red]\\-#,##0.00',thou:'#,##0',pct0:'0%',pct1:'0.0%;[Red]\\-0.0%;\\-',pct2:'0.00%',usd2:'\\$#,##0.00;[Red]"($"#,##0.00\\);\\-',usd0:'\\$#,##0;[Red]"($"#,##0\\);\\-',vnd:'_(* #,##0_);_(* \\(#,##0\\);_(* \\-??_);_(@_)',eur:'#,##0" €"',dt:'yyyy\\-mm\\-dd\\ hh:mm',d:'yyyy\\-mm\\-dd',a2:'#,##0.00;[Red]\\(#,##0.00\\);0.00',a0:'#,##0;[Red]\\(#,##0\\);0',dtv:'dd/mm/yyyy\\ hh:mm',dv:'dd/mm/yyyy',p1:'0.0%'};
 const ST={def:{},b:{b:1},n2:{fmt:'n2'},dt:{fmt:'dt'},
  title:{sz:16,b:1,col:'FF17324D',h:'center',v:'center',wrap:1},sub:{sz:10,col:'FF67758A',h:'center',v:'center',wrap:1},
  th:{sz:11,b:1,col:'FFFFFFFF',fill:'FF17324D',h:'center',v:'center',wrap:1,bd:1},th2:{sz:11,b:1,col:'FFFFFFFF',fill:'FF35597A',h:'center',v:'center',wrap:1,bd:1},
@@ -2525,22 +2525,295 @@ function build(env){
   const sr=41+yrs.length+1;R[sr-1]=[C('Nguồn luật: FTMO 2-Step Trading Objectives – https://ftmo.com/en/2-step-challenge/ (đối chiếu với trang FTMO trước khi dùng).','src')];tong.merges.push('A'+sr+':F'+sr)}
  tong.tab='FF92D050';rep.Thang.tab='FF92D050';sM.tab='FF92D050';
  perf.tab='FF2962FF';ta.tab='FF2962FF';ra.tab='FF2962FF';tr.tab='FF787B86';pp.tab='FF787B86';sheets[0].tab='FFFFC000';
- const order=[tong,sheets[0],perf,ta,ra,tr,pp,rep.Tuan,det.Tuan,rep.Thang,det.Thang,rep.Nam,det.Nam,sM,sC];
+ /* ==== BỔ SUNG THEO MẪU GOC_FTMO_2Step: FTMO Tong hop / Sau pass / Lenh / Luot thi / Nhat ky / Dong tien / Nguon BD ==== */
+ const GX=(()=>{
+  const G1=o=>{const k='g|'+JSON.stringify(o);if(!ST[k])ST[k]=Object.assign({sz:12},o);return k};
+  const sT=G1({sz:16,b:1,col:'FFFFFFFF',fill:'FF14304B',wrap:1,v:'center'}),sS=G1({col:'FF14304B',fill:'FFE0F3F2',wrap:1,v:'center'}),
+   sH=G1({b:1,col:'FFFFFFFF',fill:'FF194E62',wrap:1,v:'center',h:'center'}),sH0=G1({b:1,col:'FFFFFFFF',fill:'FF194E62',wrap:1,v:'center'}),sSec=G1({sz:14,b:1,col:'FFFFFFFF',fill:'FF194E62',v:'center',wrap:1}),
+   key=f=>G1({b:1,col:'FF14304B',fill:'FFE0F3F2',fmt:f||'gen',wrap:1,v:'center'}),bo=(f,h)=>G1(h?{fmt:f||'gen',h}:{fmt:f||'gen'}),
+   sb=(f,h,fill)=>G1(Object.assign({fmt:f||'gen',h:h||'center',bd:1},fill?{fill}:{})),stt=(f,h)=>G1({fmt:f||'gen',h:h||'center',b:1,col:'FF14304B',fill:'FFE0F3F2',bd:1});
+  return{G1,sT,sS,sH,sH0,sSec,key,bo,sb,stt}})();
+ const X=(v,s,f)=>({v,s,f});
+ const isNum=v=>typeof v==='number'&&fin(v);
+ const INT=Math.floor;
+ const n=ftL.length,nc=F.cont.length,nm=F.monthly.length;
+ const szA=sz+'k',szB=(sz*5)+'k',vi=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+ const TH="'FTMO Tong hop'!",LE="'FTMO Lenh'!",LT="'FTMO Luot thi'!",NK="'FTMO Nhat ky'!",SP="'FTMO Sau pass'!",DT="'FTMO Dong tien'!",LC="'FTMO lien tuc'!",MT="'FTMO theo thang'!";
+ /* ---- tham số (FTMO Tong hop B5:B22) ---- */
+ const P={fee:ft.fee||0,promo:(ft.cap===100000?439:(ft.fee||0)),eurBuy:28456.58,eurSell:27303.99,usd:25780,capA:ft.cap,capB:ft.cap*5,kA:1,kB:5,shA:.8,shB:.9,mx:ft.mx,dly:ft.dly,wait:14,minW:20,off:0,other:0};
+ P.use=P.fee;
+ /* ---- FTMO Lenh ---- */
+ const srcRow=new Map();Tn.forEach((t,i)=>srcRow.set(t,2+2*i));
+ const LN=ftL.map((t,i)=>({id:i+1,b:xs(t.tIn),c:xs(t.tOut),d:t.pnl,e:-(t.dd||0),f:srcRow.get(t)||'',row:i+5}));
+ const lenhLast=n+4;
+ const sLe=sheet('FTMO Lenh',{widths:[12,23,23,19,15,15],freeze:'B5',rowH:{1:32.1,2:30,4:32.25},grid:false,defH:15.75,filter:'A4:F'+Math.max(5,lenhLast)});
+ {const R=sLe.rows;R[0]=[X('DỮ LIỆU | Lệnh backtest gốc',GX.sT)];sLe.merges.push('A1:F1');
+  R[1]=[X('Nguồn: Trades. Giữ nguyên P&L và mức bất lợi tối đa từng lệnh; thời gian được chuẩn hóa để tính ngày.',GX.sS)];sLe.merges.push('A2:F2');
+  R[3]=['Mã lệnh','Mở lệnh','Đóng lệnh','P&L gốc USD','MAE gốc USD','Dòng nguồn'].map(x=>X(x,GX.sH0));
+  for(const x of LN)R[x.row-1]=[X(x.id,GX.bo()),X(x.b,GX.bo('dtv')),X(x.c,GX.bo('dtv')),X(x.d,GX.bo('a2')),X(x.e,GX.bo('a2')),X(x.f,GX.bo())]}
+ /* ---- FTMO Luot thi ---- */
+ const LTr=[];// mô hình từng dòng
+ const mkLT=(a,scen,lc,rowLC,firstRow,isCont)=>{const sIdx=a.r1.next-a.r1.n;
+  const o={a,scen,key:/^\d+$/.test(a.key)?Number(a.key):a.key,c:xs(ftL[sIdx].tIn),d:a.r1.res,e:xs(a.r1.end),rowLC,isCont,firstRow};
+  o.f=o.d.toUpperCase().slice(0,4)==='PASS'?INT(o.e)-INT(o.c):'';
+  o.gRow=(a.r1.res==='PASS'&&a.r1.next<n)?a.r1.next+5:null;o.g=o.gRow?LN[a.r1.next].b:'';
+  o.h=a.r2?a.r2.res:'–';o.i=a.r2?xs(a.r2.end):'';
+  o.j=(String(o.h).toUpperCase().slice(0,4)==='PASS'&&isNum(o.g))?INT(o.i)-INT(o.g):'';
+  o.k=a.fin;o.l=o.k.toUpperCase().slice(0,4)==='PASS'?INT(o.i)-INT(o.c):'';
+  o.m=P.use;o.nv=o.m*P.eurBuy+P.other;o.p=isNum(o.g)?INT(o.g)-INT(o.e):'';return o};
+ F.cont.forEach((a,i)=>LTr.push(mkLT(a,'Liên tục',LC,4+i,5,true)));
+ F.monthly.forEach((a,i)=>LTr.push(mkLT(a,'Theo tháng',MT,4+i,5+nc,false)));
+ {let cum=0,prevPass=null,first=null;LTr.forEach((o,i)=>{const r=5+i;if(i===0||i===nc){cum=0;prevPass=null;first=o}o.row=r;cum+=o.nv;o.o=cum;
+   o.q=isNum(o.l)?INT(o.i)-INT(first.c):'';
+   if(o.isCont){o.rPrev=prevPass;o.rr=isNum(o.l)?o.o-(prevPass?prevPass.o:0):'';if(isNum(o.l))prevPass=o}})}
+ const ltC0=5,ltC1=4+nc,ltM0=5+nc,ltM1=4+nc+nm;
+ const sLt=sheet('FTMO Luot thi',{widths:[13,8,22,17,22,14,22,17,22,14,22,15,13,19,15,14,16,20],freeze:'B5',rowH:{1:32.1,2:30,4:32.25},grid:false,defH:15.75,filter:'A4:R'+(4+nc+nm)});
+ {const R=sLt.rows;R[0]=[X('KẾT QUẢ | Từng lượt thi',GX.sT)];sLt.merges.push('A1:R1');
+  R[1]=[X('Ngày lịch = ngày kết thúc trừ ngày bắt đầu, không cộng ngày đầu. Ngày V2 tính từ lệnh đầu tiên sau khi V1 kết thúc.',GX.sS)];sLt.merges.push('A2:R2');
+  R[3]=['Kịch bản','Lượt','Bắt đầu V1','KQ V1','Kết thúc V1','Ngày pass V1','Mở lệnh V2','KQ V2','Kết thúc V2','Ngày pass V2','Kết quả','Tổng ngày pass','Phí EUR','Phí VND','Cộng dồn VND','Ngày chờ V2','Ngày từ lượt 1','Chi phí tới pass'].map(x=>X(x,GX.sH0));
+  for(const o of LTr){const r=o.row,lr=o.rowLC,b=GX.bo(),fr=o.firstRow;
+   R[r-1]=[X(o.scen,b),X(o.key,b,o.a.key&&o.isCont?o.a&&(o.lcRef=null)||"'FTMO lien tuc'!A"+lr:"'FTMO theo thang'!A"+lr),X(o.c,GX.bo('dtv')),X(o.d,b,'IF('+(o.isCont?LC:MT)+'C'+lr+'="","",'+(o.isCont?LC:MT)+'C'+lr+')'),X(o.e,GX.bo('dtv')),
+    X(o.f,b,'IF(LEFT(UPPER(D'+r+'),4)="PASS",INT(E'+r+')-INT(C'+r+'),"")'),o.gRow?X(o.g,GX.bo('dtv'),LE+'B'+o.gRow):null,
+    X(o.h,b,'IF('+(o.isCont?LC:MT)+'J'+lr+'="","",'+(o.isCont?LC:MT)+'J'+lr+')'),o.i===''?null:X(o.i,GX.bo('dtv')),
+    X(o.j,b,'IF(AND(LEFT(UPPER(H'+r+'),4)="PASS",ISNUMBER(G'+r+')),INT(I'+r+')-INT(G'+r+'),"")'),
+    X(o.k,b,'IF('+(o.isCont?LC:MT)+'Q'+lr+'="","",'+(o.isCont?LC:MT)+'Q'+lr+')'),
+    X(o.l,b,'IF(LEFT(UPPER(K'+r+'),4)="PASS",INT(I'+r+')-INT(C'+r+'),"")'),
+    X(o.m,GX.bo('a2'),TH+'$B$7'),X(o.nv,GX.bo('a0'),'M'+r+'*'+TH+'$B$8+'+TH+'$B$22'),X(o.o,GX.bo('a0'),'SUM(N$'+fr+':N'+r+')'),
+    X(o.p,b,'IF(ISNUMBER(G'+r+'),INT(G'+r+')-INT(E'+r+'),"")'),X(o.q,b,'IF(ISNUMBER(L'+r+'),INT(I'+r+')-INT(C$'+fr+'),"")'),
+    o.isCont?X(o.rr,GX.bo('a0'),'IF(ISNUMBER(L'+r+'),O'+r+'-'+((isNum(o.l)&&o.rPrev)?'O'+o.rPrev.row:'0')+',"")'):null]}}
+ /* ---- Nhat ky: mô phỏng funded sau pass (100k & 500k) ---- */
+ const PB=LTr.filter(o=>o.isCont&&o.k==='PASS CẢ 2 VÒNG'&&o.a.r2&&o.a.r2.next<n);
+ const simLine=(s0,cap_,k_,sh_)=>{const rows=[];let p=null;const off=P.off/24;
+  for(let i=s0;i<n;i++){const t=LN[i],q={};
+   if(!p){q.G=cap_;q.H=q.G}else{q.G=p.O>0?0:p.M;q.H=p.O>0?0:(INT(t.b+off)===INT(LN[i-1].c+off)?(p.K>0?Math.min(p.H,q.G):(INT(LN[i-1].b+off)===INT(LN[i-1].c+off)?p.H:p.G)):q.G)}
+   q.I=q.G===0?0:q.G+Math.min(0,t.d,t.e)*k_;
+   q.J=q.G===0?'':(q.I<cap_*(1-P.mx)?'Max Loss':(q.I<(INT(t.b+off)!==INT(t.c+off)?Math.max(q.G,q.H):q.H)-cap_*P.dly?'Daily (ước tính)':''));
+   q.N=!p?t.b:(p.O>0?0:(p.K>0?t.b:p.N));
+   q.K=(q.G===0||q.J!==''||INT(t.c)-INT(q.N)<P.wait)?0:(q.G+t.d*k_-cap_>=P.minW?Math.max(0,q.G+t.d*k_-cap_):0);
+   q.L=q.K*sh_;q.M=(q.G===0||q.J!=='')?0:q.G+t.d*k_-q.K;
+   q.O=!p?(q.J!==''?t.id:0):(p.O>0?p.O:(q.J!==''?t.id:0));rows.push(q);p=q}
+  return rows};
+ let blocks=PB.map(o=>{const s0=o.a.r2.next;return{o,s0,A:simLine(s0,P.capA,P.kA,P.shA),B:simLine(s0,P.capB,P.kB,P.shB)}});
+ const NKMAX=15000;let nkTot=blocks.reduce((s,b)=>s+b.A.length,0),nkTrunc=false;
+ if(nkTot>NKMAX){nkTrunc=true;for(const b of blocks){const va=b.A.findIndex(q=>q.J!==''),vb=b.B.findIndex(q=>q.J!=='');if(va>=0&&vb>=0){const cut=Math.max(va,vb)+1;b.A=b.A.slice(0,cut);b.B=b.B.slice(0,cut)}}nkTot=blocks.reduce((s,b)=>s+b.A.length,0)}
+ const sNk=sheet('FTMO Nhat ky',{widths:[12,10,22,22,13,13,15,15,15,15,15,15,15,22,15,15,15,15,15,15,15,15,22,15],freeze:'B5',rowH:{1:32.1,2:30,4:32.25},grid:false,defH:15.75});
+ {const R=sNk.rows;R[0]=[X('NHẬT KÝ | Mô phỏng từng lệnh sau pass',GX.sT)];sNk.merges.push('A1:X1');
+  R[1]=[X('G:O = '+szA+' | P:X = '+szB+'. Dừng sau vi phạm đầu tiên của mỗi đường mô phỏng; không cộng các đường trùng thời gian.'+(nkTrunc?' Dữ liệu lớn: mỗi đường dừng ghi sau khi cả hai tài khoản đã vi phạm (các dòng sau đó luôn bằng 0, kết quả không đổi).':''),GX.sS)];sNk.merges.push('A2:X2');
+  R[3]=['Lượt pass','ID lệnh','Mở','Đóng','P&L gốc','MAE gốc','Trước lệnh','Đầu ngày','Equity thấp','Vi phạm','Rút gộp','Thưởng USD','Sau rút','Mốc kỳ','Lệnh vi phạm','Trước lệnh','Đầu ngày','Equity thấp','Vi phạm','Rút gộp','Thưởng USD','Sau rút','Mốc kỳ','Lệnh vi phạm'].map(x=>X(x,GX.sH0));
+  let r=5;const a2=GX.bo('a2'),b=GX.bo(),dtv=GX.bo('dtv'),OF=TH+'$B$21/24';
+  for(const bl of blocks){bl.r0=r;bl.A.forEach((qa,j)=>{const qb=bl.B[j],t=LN[bl.s0+j],lr=t.row,p=r-1,first=j===0;
+    const half=(G,H,I,J,K,L,M,N,O,q,cp,kk,shc)=>{const cap_=TH+cp,kf=TH+kk;
+     return[first?X(q.G,a2,cap_):X(q.G,a2,'IF('+O+p+'>0,0,'+M+p+')'),
+      first?X(q.H,a2,G+r):X(q.H,a2,'IF('+O+p+'>0,0,IF(INT(C'+r+'+'+OF+')=INT(D'+p+'+'+OF+'),IF('+K+p+'>0,MIN('+H+p+','+G+r+'),IF(INT(C'+p+'+'+OF+')=INT(D'+p+'+'+OF+'),'+H+p+','+G+p+')),'+G+r+'))'),
+      X(q.I,a2,'IF('+G+r+'=0,0,'+G+r+'+MIN(0,E'+r+',F'+r+')*'+kf+')'),
+      X(q.J,b,'IF('+G+r+'=0,"",IF('+I+r+'<'+cap_+'*(1-'+TH+'$B$17),"Max Loss",IF('+I+r+'<IF(INT(C'+r+'+'+OF+')<>INT(D'+r+'+'+OF+'),MAX('+G+r+','+H+r+'),'+H+r+')-'+cap_+'*'+TH+'$B$18,"Daily (ước tính)","")))'),
+      X(q.K,a2,'IF(OR('+G+r+'=0,'+J+r+'<>"",INT(D'+r+')-INT('+N+r+')<'+TH+'$B$19),0,IF('+G+r+'+E'+r+'*'+kf+'-'+cap_+'>='+TH+'$B$20,MAX(0,'+G+r+'+E'+r+'*'+kf+'-'+cap_+'),0))'),
+      X(q.L,a2,K+r+'*'+TH+shc),
+      X(q.M,a2,'IF(OR('+G+r+'=0,'+J+r+'<>""),0,'+G+r+'+E'+r+'*'+kf+'-'+K+r+')'),
+      first?X(q.N,dtv,'C'+r):X(q.N,dtv,'IF('+O+p+'>0,0,IF('+K+p+'>0,C'+r+','+N+p+'))'),
+      first?X(q.O,b,'IF('+J+r+'<>"",B'+r+',0)'):X(q.O,b,'IF('+O+p+'>0,'+O+p+',IF('+J+r+'<>"",B'+r+',0))')]};
+    R[r-1]=[X(bl.o.key,b,LT+'B'+bl.o.row),X(t.id,b,LE+'A'+lr),X(t.b,dtv,LE+'B'+lr),X(t.c,dtv,LE+'C'+lr),X(t.d,a2,LE+'D'+lr),X(t.e,a2,LE+'E'+lr)]
+     .concat(half('G','H','I','J','K','L','M','N','O',qa,'$B$11','$B$13','$B$15'),half('P','Q','R','S','T','U','V','W','X',qb,'$B$12','$B$14','$B$16'));
+    r++});bl.r1=r-1}}
+ const nk1=4+Math.max(1,nkTot);sNk.filter='A4:X'+nk1;
+ /* ---- Sau pass: mô hình ---- */
+ const np=blocks.length;
+ const lastId=n;
+ const sumPnl=(fromIdx,toIdx)=>{let s=0;for(let i=fromIdx;i<=toIdx;i++)s+=LN[i].d;return s};
+ const SPr=blocks.map((bl,i)=>{const o=bl.o,qA=bl.A[bl.A.length-1],qB=bl.B[bl.B.length-1],firstId=bl.s0+1;
+  const one=(q,k_)=>{const Ov=q.O;const endRow=Ov>0?Ov+4:lenhLast;const D=LN[endRow-5].c;
+   const Fv=(Ov>0&&Ov<=firstId)?0:sumPnl(bl.s0,(Ov>0?Ov-1:lastId)-1)*k_;return{D,Fv}};
+  const a=one(qA,P.kA),b=one(qB,P.kB);
+  const Gs=bl.A.reduce((s,q)=>s+q.L,0),Ps=bl.B.reduce((s,q)=>s+q.L,0);
+  return{bl,o,row:5+i,A:o.key,B:o.i,C:LN[bl.s0].b,D:a.D,E:INT(a.D)-INT(LN[bl.s0].b),F:a.Fv,G:Gs,H:Gs*P.usd,M:b.D,N:INT(b.D)-INT(LN[bl.s0].b),O:b.Fv,P:Ps,Q:Ps*P.usd}});
+ // R,S: số lượt tạch giữa 2 lượt pass (FTMO lien tuc)
+ const contRows=LTr.filter(o=>o.isCont);
+ SPr.forEach((s,i)=>{const lo=i?SPr[i-1].A:0;s.R=contRows.filter(o=>o.key>lo&&o.key<s.A&&o.k==='TẠCH VÒNG 1').length;s.S=contRows.filter(o=>o.key>lo&&o.key<s.A&&o.k==='TẠCH VÒNG 2').length;
+  s.I=s.R+s.S;s.J=s.o.rr;s.K=s.G>0?P.use*P.eurSell:0;s.L=s.H+s.K-s.J;s.T=(s.I+1)*P.use*P.eurBuy;s.U=s.H+s.K-s.T;s.V=s.F*P.usd;s.W=s.O*P.usd});
+ /* ---- Dong tien: mô hình ---- */
+ const spBy=new Map(SPr.map(s=>[s.o,s]));
+ const DTr=contRows.map((o,i)=>({o,row:5+i,sp:spBy.get(o)||null}));
+ {let prevE=0,cum=0;DTr.forEach((d,i)=>{d.A=d.o.key;d.B=d.o.c;d.C=d.o.k;d.D=i===0?(d.B>0?1:0):(d.B>prevE?1:0);
+   const mx=Math.max(0,d.o.e,isNum(d.o.i)?d.o.i:0,d.sp?d.sp.D:0);d.E=d.D===0?prevE:mx;
+   d.F=d.D*d.o.nv;d.G=d.sp?d.D*d.sp.H:0;d.H=d.sp?d.D*d.sp.K:0;d.I=d.G+d.H-d.F;cum+=d.I;d.J=cum;
+   if(d.sp){const bl=d.sp.bl;d.K=d.D===0?'':(bl.A.some(q=>q.J==='Max Loss')?'Max Loss':bl.A.some(q=>q.J==='Daily (ước tính)')?'Daily (ước tính)':'Hết dữ liệu')}else d.K='';
+   d.L=d.D===1?INT(d.E)-INT(DTr[0].B):'';prevE=d.E})}
+ const dt1=4+Math.max(1,nc);
+ // Sau pass X..AC
+ SPr.forEach((s,i)=>{const d=DTr.find(x=>x.o===s.o);s.X=d&&d.D===1?'Có':'Bỏ qua';
+  if(s.X==='Có'){const prevY=SPr.slice(0,i).reduce((a,x)=>a+(isNum(x.Y)?x.Y:0),0),prevZ=SPr.slice(0,i).reduce((a,x)=>a+(isNum(x.Z)?x.Z:0),0);
+   s.Y=DTr.filter(x=>x.A<s.A&&x.D===1&&x.C==='TẠCH VÒNG 1').length-(i?prevY:0);s.Z=DTr.filter(x=>x.A<s.A&&x.D===1&&x.C==='TẠCH VÒNG 2').length-(i?prevZ:0);
+   s.AA=s.Y+s.Z;s.AB=(s.AA+1)*P.use*P.eurBuy;s.AC=s.H+s.K-s.AB}else{s.Y=s.Z=s.AA=s.AB=s.AC=''}});
+ /* ---- Sau pass: sheet ---- */
+ const YCOL=['FFE2E2E2','FFDDEBF7','FFFCE4D6','FFE2EFDA','FFFFF2CC','FFEADCF4','FFD5F0F0'];
+ const y0=ftL.length?new Date(ftL[0].tIn).getFullYear():2000;
+ const sSp=sheet('FTMO Sau pass',{widths:[11.2,20.4,20.4,20.4,12.5,16.8,16.8,20.9,13.2,20,16.8,20.9,20.4,12.5,16.8,16.8,21.6,10.4,10.4,16.6,16.6,17.4,18,11,10.4,10.4,11,16.6,17.4],freeze:'B5',rowH:{1:33.75,2:27,3:30,4:60.75},grid:false,defH:15.75,charts:[]});
+ const spLast=4+np,spTot=5+np;
+ {const R=sSp.rows;R[0]=[X('SAU PASS | Vốn '+vi(P.capA)+' và '+vi(P.capB)+' USD',G1x({sz:16,b:1,col:'FFFFFFFF',fill:'FF14304B',wrap:1,v:'center',h:'left'}))];sSp.merges.push('A1:Q1');
+  R[1]=[X('Mỗi hàng là một đường mô phỏng độc lập. Không cộng các hàng. Ròng '+szA+' đã trừ phí nhóm lượt từ sau lần pass trước.',G1x({col:'FF14304B',fill:'FFE0F3F2',wrap:1,v:'center',h:'left'}))];sSp.merges.push('A2:Q2');
+  const g1=G1x({b:1,col:'FF14304B',fill:'FFE0F3F2',h:'centerContinuous',v:'center'}),g2=G1x({b:1,col:'FF1F3864',fill:'FFEDEDED',h:'centerContinuous',v:'center'});
+  const r3=[];for(let c=0;c<29;c++)r3.push(X('',c<3?g1:c<12?g2:c<17?g1:c<23?g2:g1));r3[0].v='Lượt pass';r3[3].v='Funded '+szA;r3[12].v='Funded '+szB+' (mô phỏng)';r3[17].v='Chu kỳ thi gốc trước khi pass';r3[23].v='Mua tuần tự (chỉ mua khi không còn tài khoản trước)';R[2]=r3;
+  R[3]=['Lượt pass','Ngày pass V2','Lệnh funded đầu','Kết thúc '+szA,'Ngày giữ '+szA,'P&L '+szA+' USD','Thưởng '+szA+' USD','Thưởng '+szA+' VND','Tổng TK tạch trước pass','Phí trước pass VND','Hoàn phí VND','Ròng '+szA+' VND','Kết thúc '+szB,'Ngày giữ '+szB,'P&L '+szB+' USD','Thưởng '+szB+' USD','Thưởng '+szB+' VND','Tạch V1 trước pass','Tạch V2 trước pass','Phí cả chu kỳ gốc (VND)','Ròng '+szA+' sau phí (VND)','P&L '+szA+' trước tạch (VND)','P&L '+szB+' trước tạch (VND)','Mua tuần tự?','Tạch V1 tuần tự','Tạch V2 tuần tự','Tổng tạch tuần tự','Phí chu kỳ tuần tự (VND)','Ròng '+szA+' tuần tự (VND)'].map(x=>X(x,GX.sH));
+  const c_=GX.sb('gen','center'),dtc=GX.sb('dtv','center'),a2r=GX.sb('a2','right'),a0r=GX.sb('a0','right'),i0=GX.sb('int','center'),ik=GX.sb('int','center','FFE0F3F2'),a0k=GX.sb('a0','right','FFE0F3F2');
+  const LD=n+4;
+  SPr.forEach((s,i)=>{const r=s.row,bl=s.bl,lr0=bl.s0+5,firstId=bl.s0+1,pr=i?'A'+(r-1):'0';
+   const fEnd=(col)=>'INDEX('+LE+'C1:C'+LD+',IF('+NK+col+bl.r1+'>0,'+NK+col+bl.r1+'+4,'+LD+'))';
+   const fPL=(col,kc)=>'IF(AND('+NK+col+bl.r1+'>0,'+NK+col+bl.r1+'<='+firstId+'),0,SUM(('+LE+'D'+lr0+':INDEX('+LE+'D1:D'+LD+',IF('+NK+col+bl.r1+'>0,'+NK+col+bl.r1+'+4,'+LD+')-IF('+NK+col+bl.r1+'>0,1,0))))*'+TH+kc+')';
+   const cfY=(i?'-SUM(Y$5:Y'+(r-1)+')':''),cfZ=(i?'-SUM(Z$5:Z'+(r-1)+')':'');
+   const cnt=(res)=>'COUNTIFS('+LC+'$A$4:$A$'+(3+nc)+',">"&'+pr+','+LC+'$A$4:$A$'+(3+nc)+',"<"&A'+r+','+LC+'$Q$4:$Q$'+(3+nc)+',"'+res+'")';
+   const cntD=(res)=>'COUNTIFS('+DT+'$A$5:$A$'+dt1+',"<"&A'+r+','+DT+'$D$5:$D$'+dt1+',1,'+DT+'$C$5:$C$'+dt1+',"'+res+'")';
+   R[r-1]=[X(s.A,c_,LT+'B'+s.o.row),X(s.B,dtc,LT+'I'+s.o.row),X(s.C,dtc,LE+'B'+lr0),X(s.D,dtc,fEnd('O')),X(s.E,c_,'INT(D'+r+')-INT(C'+r+')'),X(s.F,a2r,fPL('O','$B$13')),
+    X(s.G,a2r,'SUM('+NK+'L'+bl.r0+':L'+bl.r1+')'),X(s.H,a0r,'G'+r+'*'+TH+'$B$10'),X(s.I,ik,'SUM(R'+r+':S'+r+')'),X(s.J,a0r,LT+'R'+s.o.row),X(s.K,a0r,'IF(G'+r+'>0,'+TH+'$B$7*'+TH+'$B$9,0)'),X(s.L,a0r,'H'+r+'+K'+r+'-J'+r),
+    X(s.M,dtc,fEnd('X')),X(s.N,c_,'INT(M'+r+')-INT(C'+r+')'),X(s.O,a2r,fPL('X','$B$14')),X(s.P,a2r,'SUM('+NK+'U'+bl.r0+':U'+bl.r1+')'),X(s.Q,a0r,'P'+r+'*'+TH+'$B$10'),
+    X(s.R,i0,cnt('TẠCH VÒNG 1')),X(s.S,i0,cnt('TẠCH VÒNG 2')),X(s.T,a0r,'(I'+r+'+1)*'+TH+'$B$7*'+TH+'$B$8'),X(s.U,a0k,'H'+r+'+K'+r+'-T'+r),X(s.V,a0r,'F'+r+'*'+TH+'$B$10'),X(s.W,a0r,'O'+r+'*'+TH+'$B$10'),
+    X(s.X,c_,'IF(COUNTIFS('+DT+'$A$5:$A$'+dt1+',A'+r+','+DT+'$D$5:$D$'+dt1+',1)>0,"Có","Bỏ qua")'),X(s.Y,i0,'IF(X'+r+'<>"Có","",'+cntD('TẠCH VÒNG 1')+cfY+')'),X(s.Z,i0,'IF(X'+r+'<>"Có","",'+cntD('TẠCH VÒNG 2')+cfZ+')'),
+    X(s.AA,i0,'IF(X'+r+'="Có",SUM(Y'+r+':Z'+r+'),"")'),X(s.AB,a0r,'IF(X'+r+'="Có",(AA'+r+'+1)*'+TH+'$B$7*'+TH+'$B$8,"")'),X(s.AC,a0k,'IF(X'+r+'="Có",H'+r+'+K'+r+'-AB'+r+',"")')]});
+  const sm=k=>SPr.reduce((a,s)=>a+(isNum(s[k])?s[k]:0),0);
+  const tr_=[];for(let c=0;c<29;c++)tr_.push(X('',GX.stt('gen','center')));tr_[0]=X('TỔNG',GX.stt('gen','left'));
+  if(np){for(const [k,f] of [['G','a2'],['H','a0'],['I','int'],['J','a0'],['K','a0'],['P','a2'],['Q','a0']]){const ci=k.charCodeAt(0)-65;tr_[ci]=X(sm(k),GX.stt(f,'right'),'SUM('+k+'5:'+k+spLast+')')}}
+  R[spTot-1]=tr_;sSp.rowH[spTot]=30;
+  R[spTot]=[X('Tạch V1 hoặc V2 = 1 tài khoản. Phí chu kỳ gồm các lượt tạch + lượt pass. P&L lấy các lệnh đóng trước lệnh vi phạm; nếu hết dữ liệu, P&L tính đến hết dữ liệu. Ròng = thưởng đã mô phỏng + hoàn phí - phí mua. Không cộng các dòng gốc thành dòng tiền tuần tự.'+(np?'':' Chưa có lượt thi liên tục nào pass cả 2 vòng nên chưa có đường funded để mô phỏng.'),G1x({col:'FF595959',wrap:1,h:'left',v:'center'}))];sSp.merges.push('A'+(spTot+1)+':Q'+(spTot+1));sSp.rowH[spTot+1]=33.75;
+  const yt=spTot+2;R[yt-1]=[X('TỔNG THEO NĂM PASS (theo cột B – Ngày pass V2)',G1x({sz:14,b:1,col:'FF14304B',h:'left',v:'center'}))];sSp.rowH[yt]=30;
+  const yh=yt+1;const hdr=[];hdr[0]=X('Năm',GX.sH);hdr[1]=X('Số lượt pass',GX.sH);for(const [c,t] of [[6,'Thưởng '+szA+' USD'],[7,'Thưởng '+szA+' VND'],[8,'Tổng TK tạch trước pass'],[9,'Phí trước pass VND'],[10,'Hoàn phí VND'],[11,'Phí ròng VND (phí − hoàn)'],[15,'Thưởng '+szB+' USD'],[16,'Thưởng '+szB+' VND']])hdr[c]=X(t,GX.sH);for(let c=0;c<17;c++)if(!hdr[c])hdr[c]=X('',GX.sH);R[yh-1]=hdr;sSp.rowH[yh]=60.75;
+  const pys=SPr.map(s=>new Date(Math.round((s.B-25569)*864e5)).getUTCFullYear());
+  const ys=[];if(pys.length){for(let y=Math.min(...pys);y<=Math.max(...pys);y++)ys.push(y)}
+  ys.forEach((y,i)=>{const r=yh+1+i,fill=YCOL[((y-y0)%7+7)%7],yc=(f,h)=>GX.sb(f,h,fill);const inY=SPr.filter((s,j)=>pys[j]===y);const sy=k=>inY.reduce((a,s)=>a+(isNum(s[k])?s[k]:0),0);
+   const rng=c=>'SUMPRODUCT((YEAR($B$5:$B$'+spLast+')=$A'+r+')*'+c+'$5:'+c+'$'+spLast+')';
+   const row=[];for(let c=0;c<17;c++)row.push(X('',yc('gen','center')));
+   row[0]=X(y,yc('int','center'));row[1]={v:inY.length,s:yc('int','center'),f:'SUMPRODUCT(--(YEAR($B$5:$B$'+spLast+')=$A'+r+'))',arr:1};
+   for(const [k,f] of [['G','a2'],['H','a0'],['I','int'],['J','a0'],['K','a0'],['P','a2'],['Q','a0']]){const ci=k.charCodeAt(0)-65;row[ci]={v:sy(k),s:yc(f,f==='int'?'center':'right'),f:rng(k),arr:1}}
+   row[11]=X(sy('J')-sy('K'),yc('a0','right'),'J'+r+'-K'+r);R[r-1]=row;sSp.rowH[r]=21});
+  const yT=yh+1+ys.length;{const row=[];for(let c=0;c<17;c++)row.push(X('',GX.stt('gen','center')));row[0]=X('TỔNG',GX.stt('gen','left'));
+   if(ys.length){row[1]=X(np,GX.stt('int','center'),'SUM(B'+(yh+1)+':B'+(yT-1)+')');for(const [k,f] of [['G','a2'],['H','a0'],['I','int'],['J','a0'],['K','a0'],['L','a0'],['P','a2'],['Q','a0']]){const ci=k.charCodeAt(0)-65;row[ci]=X(k==='L'?sm('J')-sm('K'):sm(k),GX.stt(f,'right'),'SUM('+k+(yh+1)+':'+k+(yT-1)+')')}}
+   R[yT-1]=row;sSp.rowH[yT]=30}
+  const ev=yT+2;R[ev-1]=[X('ĐÁNH GIÁ CHIẾN LƯỢC | FTMO 2-Step',GX.sSec)];sSp.merges.push('A'+ev+':Q'+ev);sSp.rowH[ev]=27.75;
+  R[ev]=[X('Tỷ lệ chỉ tính lượt đã kết thúc ở từng vòng. Dòng tiền '+szA+' ghi ròng mỗi lượt tại ngày kết thúc; không phải lịch nhận tiền thực tế.',GX.sS)];sSp.merges.push('A'+(ev+1)+':Q'+(ev+1));sSp.rowH[ev+1]=27;
+  sSp.chartRow=ev+1;
+  {const yEnd=n?new Date(ftL[n-1].tIn).getFullYear():y0,ry=[];SPr.forEach((s_,i)=>{ry[4+i]=new Date(Math.round((s_.B-25569)*864e5)).getUTCFullYear()});
+   for(let y=y0;y<=Math.min(yEnd,y0+6);y++)sSp.cf.push({sqref:'A5:AC'+Math.max(5,spLast),expr:'YEAR(INDEX($B$5:$B$'+Math.max(5,spLast)+',ROW()-ROW($A$5)+1))='+y,dxf:4+((y-y0)%7),yr:y,rowYears:ry})}}
+ function G1x(o){return GX.G1(o)}
+ /* ---- Dong tien: sheet ---- */
+ const sDt=sheet('FTMO Dong tien',{widths:[11,22,21,12,22,19,15,15,15,15,21,17],freeze:'B5',rowH:{1:32.1,2:30,4:32.25},grid:false,defH:15.75,filter:'A4:L'+(4+Math.max(1,nc))});
+ {const R=sDt.rows;R[0]=[X('DÒNG TIỀN | Một tài khoản '+szA+' tại một thời điểm',GX.sT)];sDt.merges.push('A1:L1');
+  R[1]=[X('Chỉ mua ở các mốc có sẵn trong báo cáo gốc sau khi funded kết thúc. Không tính trùng các cửa sổ giao dịch.',GX.sS)];sDt.merges.push('A2:L2');
+  R[3]=['Lượt gốc','Bắt đầu','Kết quả','Có mua?','Bận đến','Phí mua VND','Thưởng VND','Hoàn phí VND','Ròng lượt VND','Lũy kế VND','Trạng thái funded','Số ngày từ đầu'].map(x=>X(x,GX.sH0));
+  const b=GX.bo(),a0=GX.bo('a0'),dtv=GX.bo('dtv');
+  DTr.forEach((d,i)=>{const r=d.row,lr=d.o.row,p=r-1;
+   const Ef=d.sp?'IF(D'+r+'=0,'+(i?'E'+p:'0')+',MAX('+SP+'D'+d.sp.row+','+LT+'E'+lr+','+LT+'I'+lr+'))':'IF(D'+r+'=0,'+(i?'E'+p:'0')+',MAX(0,'+LT+'E'+lr+','+LT+'I'+lr+'))';
+   const Kf=d.sp?'IF(D'+r+'=0,"",IF(COUNTIFS('+NK+'$A$5:$A$'+nk1+',$A'+r+','+NK+'$J$5:$J$'+nk1+',"Max Loss")>0,"Max Loss",IF(COUNTIFS('+NK+'$A$5:$A$'+nk1+',$A'+r+','+NK+'$J$5:$J$'+nk1+',"Daily (ước tính)")>0,"Daily (ước tính)","Hết dữ liệu")))':'IF(D'+r+'=0,"","")';
+   R[r-1]=[X(d.A,b,LT+'B'+lr),X(d.B,dtv,LT+'C'+lr),X(d.C,b,LT+'K'+lr),X(d.D,b,i?'IF(B'+r+'>E'+p+',1,0)':'IF(B'+r+'>0,1,0)'),X(d.E,dtv,Ef),X(d.F,a0,'D'+r+'*'+LT+'N'+lr),
+    X(d.G,a0,d.sp?'D'+r+'*'+SP+'H'+d.sp.row:'D'+r+'*0'),X(d.H,a0,d.sp?'D'+r+'*'+SP+'K'+d.sp.row:'D'+r+'*0'),X(d.I,a0,'G'+r+'+H'+r+'-F'+r),X(d.J,a0,'SUM(I$5:I'+r+')'),X(d.K,b,Kf),X(d.L,b,'IF(D'+r+'=1,INT(E'+r+')-INT(B$5),"")')]})}
+ /* ---- Nguon BD FTMO (ẩn) ---- */
+ const sNg=sheet('Nguon BD FTMO',{widths:[12,14,18,4,8,20],hidden:true,defH:15.75});
+ const rate=(lst,col,ok,bad,e)=>{const P_=lst.filter(ok).length,B_=lst.filter(bad).length;return P_+B_?P_/(P_+B_):0};
+ const ngYears=[];if(n){for(let y=y0;y<=new Date(ftL[n-1].tIn).getFullYear();y++)ngYears.push(y)}
+ const NGv={};
+ {const R=sNg.rows,cm=F.cont,mo=F.monthly,c1=3+nc,m1=3+nm,p1=GX.bo('p1'),n2=GX.bo('n2');
+  R[0]=['Giai đoạn','Thi liên tục','Bắt đầu đầu tháng','','Năm','Ròng lũy kế (tỷ VND)'].map(x=>X(x,GX.bo()));
+  const rr=(lst,f1,f2,f3)=>{const a=lst.filter(f1).length,b=lst.filter(f2).length+(f3?lst.filter(f3).length:0);return a+b?a/(a+b):0};
+  const v1c=rr(cm,a=>a.r1.res==='PASS',a=>a.r1.res==='TẠCH'),v1m=rr(mo,a=>a.r1.res==='PASS',a=>a.r1.res==='TẠCH');
+  const v2c=rr(cm,a=>a.r2&&a.r2.res==='PASS',a=>a.r2&&a.r2.res==='TẠCH'),v2m=rr(mo,a=>a.r2&&a.r2.res==='PASS',a=>a.r2&&a.r2.res==='TẠCH');
+  const bc=rr(cm,a=>a.fin==='PASS CẢ 2 VÒNG',a=>a.fin==='TẠCH VÒNG 1',a=>a.fin==='TẠCH VÒNG 2'),bm=rr(mo,a=>a.fin==='PASS CẢ 2 VÒNG',a=>a.fin==='TẠCH VÒNG 1',a=>a.fin==='TẠCH VÒNG 2');
+  const fr=(S,c,e,ok,bad,bad2)=>'IFERROR(COUNTIF('+S+'$'+c+'$4:$'+c+'$'+e+',"'+ok+'")/(COUNTIF('+S+'$'+c+'$4:$'+c+'$'+e+',"'+ok+'")+COUNTIF('+S+'$'+c+'$4:$'+c+'$'+e+',"'+bad+'")'+(bad2?'+COUNTIF('+S+'$'+c+'$4:$'+c+'$'+e+',"'+bad2+'")':'')+'),0)';
+  R[1]=[X('Vòng 1',GX.bo()),X(v1c,p1,fr(LC,'C',c1,'PASS','TẠCH')),X(v1m,p1,fr(MT,'C',m1,'PASS','TẠCH'))];
+  R[2]=[X('Vòng 2',GX.bo()),X(v2c,p1,fr(LC,'J',c1,'PASS','TẠCH')),X(v2m,p1,fr(MT,'J',m1,'PASS','TẠCH'))];
+  R[3]=[X('Cả hai',GX.bo()),X(bc,p1,fr(LC,'Q',c1,'PASS CẢ 2 VÒNG','TẠCH VÒNG 1','TẠCH VÒNG 2')),X(bm,p1,fr(MT,'Q',m1,'PASS CẢ 2 VÒNG','TẠCH VÒNG 1','TẠCH VÒNG 2'))];
+  NGv.bar=[[v1c,v2c,bc],[v1m,v2m,bm]];NGv.line=[];
+  ngYears.forEach((y,i)=>{const r=2+i;const lim=xsd(y+1,0,1);const v=DTr.filter(d=>d.D===1&&d.E>0&&d.E<lim).reduce((a,d)=>a+d.I,0)/1e9;NGv.line.push([y,v]);
+   if(!R[r-1])R[r-1]=[];R[r-1][4]=X(y,GX.bo());R[r-1][5]=X(v,n2,'SUMIFS('+DT+'$I$5:$I$'+dt1+','+DT+'$D$5:$D$'+dt1+',1,'+DT+'$E$5:$E$'+dt1+',">0",'+DT+'$E$5:$E$'+dt1+',"<"&DATE(E'+r+'+1,1,1))/1000000000')})}
+ if(n&&sSp.chartRow){const yl=ngYears.length;sSp.charts.push({kind:'bar',name:'FTMO - Ty le pass',title:'Tỷ lệ pass theo vòng',from:[0,sSp.chartRow+1],to:[7,sSp.chartRow+18],
+   ser:[{name:'Thi liên tục',color:'22568A',ref:"'Nguon BD FTMO'!$B$2:$B$4",vals:NGv.bar[0]},{name:'Bắt đầu đầu tháng',color:'007F82',ref:"'Nguon BD FTMO'!$C$2:$C$4",vals:NGv.bar[1]}],cat:{ref:"'Nguon BD FTMO'!$A$2:$A$4",vals:['Vòng 1','Vòng 2','Cả hai']},fmt:'0%'},
+  {kind:'line',name:'FTMO - Dong tien luy ke',title:'Dòng tiền ròng lũy kế '+szA+' (tỷ VND)',from:[9,sSp.chartRow+1],to:[16,sSp.chartRow+18],
+   ser:[{name:'Ròng lũy kế (tỷ VND)',color:'22568A',ref:"'Nguon BD FTMO'!$F$2:$F$"+(1+yl),vals:NGv.line.map(x=>x[1])}],cat:{ref:"'Nguon BD FTMO'!$E$2:$E$"+(1+yl),vals:NGv.line.map(x=>x[0]),num:1},fmt:'0.00'})}
+ /* ---- FTMO Tong hop ---- */
+ const sTh=sheet('FTMO Tong hop',{widths:[42,24,14,84],freeze:'B20',rowH:{1:33.75,2:30,3:21,4:44.25},grid:false,defH:15.75,tab:'FF157A78'});
+ {const R=sTh.rows,b=GX.bo(),kk=GX.key;R[0]=[X((env.scenario||'BẢN GỐC')+' | Báo cáo FTMO 2-Step',GX.sT)];sTh.merges.push('A1:D1');
+  R[1]=[X('Kết quả lịch sử và dòng tiền mô phỏng. Các ô xanh ở phần giả định có thể sửa.',GX.sS)];sTh.merges.push('A2:D2');
+  R[3]=['Chỉ tiêu / đầu vào','Liên tục / giá trị','Theo tháng / đơn vị','Cách đọc'].map(x=>X(x,GX.sH0));
+  const inp_=[['Giá niêm yết '+szA,P.fee,'EUR/lượt','FTMO 2-Step, giá chuẩn','a2'],['Giá ưu đãi '+szA,P.promo,'EUR/lượt','Không giả định mọi lượt đều được hưởng ưu đãi','a2'],['Giá đang dùng',{f:'B5',v:P.use},'EUR/lượt','Mặc định giá niêm yết. Đổi ô B7 hoặc tham chiếu B6 để thử ưu đãi.','a2'],
+   ['EUR/VND trả phí',P.eurBuy,'VND/EUR','Vietcombank giá bán','a2'],['EUR/VND hoàn phí',P.eurSell,'VND/EUR','Vietcombank mua chuyển khoản; mô hình quy đổi khoản hoàn bằng EUR','a2'],['USD/VND tiền thưởng',P.usd,'VND/USD','Vietcombank mua chuyển khoản (giả định; sửa theo bảng tỷ giá hiện hành)','a2'],
+   ['Vốn tài khoản '+szA,P.capA,'USD','Tài khoản mô phỏng sau pass','a2'],['Vốn tài khoản '+szB,P.capB,'USD','Giả định đã có vốn scale; không có giá mua trực tiếp','a2'],
+   ['Hệ số khối lượng '+szA,P.kA,'lần','1 = Qty '+vi(qty)+' của file gốc','a2'],['Hệ số khối lượng '+szB,P.kB,'lần','5 = Qty '+vi(qty*5)+'; đổi thành 1 để thử giữ nguyên Qty','a2'],
+   ['Chia thưởng '+szA,P.shA,'%','Giả định mức tiêu chuẩn','pct2'],['Chia thưởng '+szB,P.shB,'%','Giả định đã đủ điều kiện Scaling/Premium','pct2'],['Max Loss',P.mx,'% vốn gốc','Ngưỡng tĩnh 2-Step','pct2'],['Max Daily Loss',P.dly,'% vốn gốc','Ước tính theo ngày và MAE từng lệnh','pct2'],
+   ['Chờ yêu cầu thưởng',P.wait,'ngày lịch','Mô phỏng yêu cầu thưởng khi đã đóng lệnh và đủ ngày','a0'],['Mức lãi tối thiểu để rút',P.minW,'USD lãi đóng','Giả định rút ngân hàng','a0'],['Lệch giờ để nhóm ngày',P.off,'giờ','0 = dùng ngày trong file; chưa có chuỗi offset Praha/DST','a0'],['Phí khác mỗi lượt '+szA,P.other,'VND','Tuỳ chỉnh phí thanh toán. Không bao gồm thuế.','a0']];
+  inp_.forEach((p,i)=>{const r=5+i,v=p[1];R[r-1]=[X(p[0],b),typeof v==='object'?X(v.v,kk(p[4]),v.f):X(v,kk(p[4])),X(p[2],b),X(p[3],b)];sTh.rowH[r]=21});
+  R[23]=[X('01 | Kết quả thi và ngân sách',GX.sSec)];sTh.merges.push('A24:D24');sTh.rowH[24]=27.75;
+  const lc=LTr.filter(o=>o.isCont),lm=LTr.filter(o=>!o.isCont);
+  const st=(l)=>{const o={};o.n=l.length;o.p1=l.filter(x=>String(x.d).slice(0,4)==='PASS').length;o.t1=l.filter(x=>x.d==='TẠCH').length;o.r1=o.p1+o.t1?o.p1/(o.p1+o.t1):0;o.p2=l.filter(x=>String(x.h).slice(0,4)==='PASS').length;o.t2=l.filter(x=>x.h==='TẠCH').length;o.r2=o.p2+o.t2?o.p2/(o.p2+o.t2):0;
+   o.pb=l.filter(x=>x.k.slice(0,4)==='PASS').length;o.ch=o.n-o.t1-o.t2-o.pb;o.rb=o.n-o.ch?o.pb/(o.n-o.ch):0;const av=k=>{const a=l.map(x=>x[k]).filter(isNum);return a.length?a.reduce((s,x)=>s+x,0)/a.length:'-'};
+   o.af=av('f');o.aj=av('j');o.al=av('l');const ls=l.map(x=>x.l).filter(isNum);o.mn=ls.length?Math.min(...ls):0;o.mx=ls.length?Math.max(...ls):0;o.eur=l.reduce((s,x)=>s+x.m,0);o.vnd=l.reduce((s,x)=>s+x.nv,0);o.promo=o.n*(P.promo*P.eurBuy+P.other);return o};
+  const SC=st(lc),SM=st(lm);
+  const rC=c=>LT+c+ltC0+':'+c+Math.max(ltC0,ltC1),rM=c=>LT+c+ltM0+':'+c+Math.max(ltM0,ltM1);
+  const lines=[[25,'Lượt mua mô phỏng','n',c=>'COUNT('+rC(c)+')',c=>'COUNTA('+rM(c)+')','B','int'],[26,'Pass vòng 1','p1',r=>'COUNTIF('+r('D')+',"PASS*")',null,null,'int'],[27,'Trượt vòng 1','t1',r=>'COUNTIF('+r('D')+',"TẠCH")',null,null,'int'],
+   [28,'Tỷ lệ pass vòng 1','r1',(r,c)=>'IFERROR('+c+'26/SUM('+c+'26:'+c+'27),0)',null,'self','pct2'],[29,'Pass vòng 2','p2',r=>'COUNTIF('+r('H')+',"PASS*")',null,null,'int'],[30,'Trượt vòng 2','t2',r=>'COUNTIF('+r('H')+',"TẠCH")',null,null,'int'],
+   [31,'Tỷ lệ pass vòng 2','r2',(r,c)=>'IFERROR('+c+'29/SUM('+c+'29:'+c+'30),0)',null,'self','pct2'],[32,'Pass cả hai vòng','pb',r=>'COUNTIF('+r('K')+',"PASS*")',null,null,'int'],[33,'Chưa hoàn tất','ch',(r,c)=>c+'25-'+c+'27-'+c+'30-'+c+'32',null,'self','int'],
+   [34,'Tỷ lệ pass cả hai vòng','rb',(r,c)=>'IFERROR('+c+'32/('+c+'25-'+c+'33),0)',null,'self','pct2'],[35,'Ngày TB để pass V1','af',r=>'IFERROR(AVERAGE('+r('F')+'),"-")',null,null,'n2'],[36,'Ngày TB để pass V2','aj',r=>'IFERROR(AVERAGE('+r('J')+'),"-")',null,null,'n2'],
+   [37,'Ngày TB để pass cả hai','al',r=>'IFERROR(AVERAGE('+r('L')+'),"-")',null,null,'n2'],[38,'Nhanh nhất: cả hai vòng','mn',r=>'MIN('+r('L')+')',null,null,'int'],[39,'Chậm nhất: cả hai vòng','mx',r=>'MAX('+r('L')+')',null,null,'int'],
+   [40,'Tổng phí EUR theo giá đang dùng','eur',r=>'SUM('+r('M')+')',null,null,'a2'],[41,'Tổng phí VND theo giá đang dùng','vnd',r=>'SUM('+r('N')+')',null,null,'a0'],[42,'Tổng phí VND nếu mọi lượt giá ưu đãi','promo',(r,c)=>c+'25*($B$6*$B$8+$B$22)',null,'self','a0']];
+  const hl=new Set([28,31,34,37,41]);
+  for(const L_ of lines){const [r,lab,k,fC,fM,,fmt]=L_;const sty=hl.has(r)?kk(fmt):GX.bo(fmt);const fcC=r===25?fC('B'):fC(rC,'B'),fcM=r===25?fM('B'):fC(rM,'C');
+   R[r-1]=[X(lab,hl.has(r)?kk('gen'):b),X(SC[k],sty,fcC),X(SM[k],sty,fcM),hl.has(r)?X('',kk('gen')):null];sTh.rowH[r]=hl.has(r)?24:21}
+  R[43]=[X('02 | Dòng tiền '+szA+' không chồng lấn',GX.sSec)];sTh.merges.push('A44:D44');sTh.rowH[44]=27.75;
+  const bought=DTr.filter(d=>d.D===1).length,fees=DTr.reduce((a,d)=>a+d.F,0),rew=DTr.reduce((a,d)=>a+d.G,0),ref=DTr.reduce((a,d)=>a+d.H,0),net=DTr.length?DTr[DTr.length-1].J:0;
+  const fi=DTr.findIndex(d=>d.K==='Max Loss'||d.K==='Daily (ước tính)');
+  const mt='MIN(IFERROR(MATCH("Max Loss",'+DT+'K5:K'+dt1+',0),999999),IFERROR(MATCH("Daily (ước tính)",'+DT+'K5:K'+dt1+',0),999999))';
+  const r2_=[[45,'Tổng lượt thực sự mua trong mô hình',bought,'SUM('+DT+'D5:D'+dt1+')','a0',0],[46,'Tổng phí đã trả (VND)',fees,'SUM('+DT+'F5:F'+dt1+')','a0',0],[47,'Tổng tiền thưởng (VND)',rew,'SUM('+DT+'G5:G'+dt1+')','a0',0],[48,'Tổng phí được hoàn (VND)',ref,'SUM('+DT+'H5:H'+dt1+')','a0',0],
+   [49,'Ròng đến hết mô phỏng (VND)',net,DT+'J'+dt1,'a0',1],[50,'Ròng đến lần tạch funded đầu (VND)',fi<0?'Chưa tạch':DTr[fi].J,'IF('+mt+'=999999,"Chưa tạch",INDEX('+DT+'J5:J'+dt1+','+mt+'))','a0',1],
+   [51,'Ngày kết thúc funded đầu tiên bị tạch',fi<0?'Chưa tạch':DTr[fi].E,'IF('+mt+'=999999,"Chưa tạch",INDEX('+DT+'E5:E'+dt1+','+mt+'))','dv',0],[52,'Còn tiền chưa nhận khi tạch?','Không cộng vào thưởng',null,'gen',0]];
+  for(const [r,lab,v,f,fmt,h] of r2_){R[r-1]=[X(lab,h?kk('gen'):b),X(v,h?kk(fmt):GX.bo(fmt),f||undefined),h?X('',kk('gen')):null,h?X('',kk('gen')):null];sTh.rowH[r]=h?24:21}
+  R[53]=[X('03 | So sánh từng đường funded '+szA+' và '+szB,GX.sSec)];sTh.merges.push('A54:D54');sTh.rowH[54]=27.75;
+  R[54]=[X('',b),X(szA+' USD',b),X(szB+' USD giả định',b)];
+  const med=a=>{if(!a.length)return'-';const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+  const vA=blocks.reduce((a,bl)=>a+bl.A.filter(q=>q.J!=='').length,0),vB=blocks.reduce((a,bl)=>a+bl.B.filter(q=>q.J!=='').length,0);
+  const spR=c=>SP+c+'5:'+c+Math.max(5,spLast);
+  const r3_=[[56,'Số đường bị vi phạm',vA,vB,'COUNTIF('+NK+'J5:J'+nk1+',"Max Loss")+COUNTIF('+NK+'J5:J'+nk1+',"Daily (ước tính)")','COUNTIF('+NK+'S5:S'+nk1+',"Max Loss")+COUNTIF('+NK+'S5:S'+nk1+',"Daily (ước tính)")','a0',0],
+   [57,'Thưởng trung vị mỗi đường (USD)',med(SPr.map(s=>s.G)),med(SPr.map(s=>s.P)),'IFERROR(MEDIAN('+spR('G')+'),"-")','IFERROR(MEDIAN('+spR('P')+'),"-")','a2',0],
+   [58,'Thưởng trung vị mỗi đường (VND)',med(SPr.map(s=>s.H)),med(SPr.map(s=>s.Q)),'IFERROR(MEDIAN('+spR('H')+'),"-")','IFERROR(MEDIAN('+spR('Q')+'),"-")','a0',1],
+   [59,'Thưởng thấp nhất mỗi đường (VND)',np?Math.min(...SPr.map(s=>s.H)):0,np?Math.min(...SPr.map(s=>s.Q)):0,'MIN('+spR('H')+')','MIN('+spR('Q')+')','a0',0],
+   [60,'Thưởng cao nhất mỗi đường (VND)',np?Math.max(...SPr.map(s=>s.H)):0,np?Math.max(...SPr.map(s=>s.Q)):0,'MAX('+spR('H')+')','MAX('+spR('Q')+')','a0',0]];
+  for(const [r,lab,v1,v2,f1,f2,fmt,h] of r3_){R[r-1]=[X(lab,h?kk('gen'):b),X(v1,h?kk(fmt):GX.bo(fmt),np||r===56?f1:undefined),X(v2,h?kk(fmt):GX.bo(fmt),np||r===56?f2:undefined),h?X('',kk('gen')):null];sTh.rowH[r]=h?24:21}
+  R[61]=[X('04 | Phương pháp và nguồn',GX.sSec)];sTh.merges.push('A62:D62');sTh.rowH[62]=27.75;
+  const notes=[['Ngày và mẫu số','Ngày lịch; tỷ lệ mỗi vòng loại các lượt chưa xong vòng đó. Kịch bản theo tháng có các lượt chồng lấn.'],['Mốc bắt đầu funded','Lệnh tiếp theo sau khi pass V2, giả định không chờ duyệt, KYC hoặc cấp tài khoản.'],
+   ['Vi phạm và P&L','Dùng P&L đã đóng và MAE từng lệnh, không có chuỗi equity từng tick/00:00 Praha. Ngày tạch là ngày đóng lệnh gây vi phạm (đại diện); P&L loại lệnh vi phạm.'],['Lệnh qua đêm','Kiểm tra MAE với ngưỡng ngày bảo thủ hơn của các ngày giáp mốc. Offset mặc định 0; không tái dựng DST, swap hoặc hạn chế tin tức/cuối tuần.'],
+   ['Tiền thưởng','Mô phỏng rút hết phần lãi đóng ở lệnh đủ điều kiện, reset kỳ chờ từ lệnh kế tiếp; chưa mô hình thời gian xử lý, phí rút hoặc thuế.'],['Hoàn phí '+szA,'Chỉ tính sau lần thưởng đầu, không tính ngay khi pass V2. Khoản hoàn là phí mua của lượt pass, không hoàn phí các lượt trượt.'],
+   ['Giả định '+szB,'Giả định có sẵn vốn sau scale, dùng lệnh '+szA+' sau V2 để thử nhạy cảm, không mô phỏng quá trình đạt '+szB+' và không gán phí mua.'],['Dòng tiền tuần tự','Chỉ xét các mốc bắt đầu đã có trong FTMO lien tuc. Sau funded bị vi phạm, chờ tới mốc thi gốc kế tiếp, không chạy lại bài thi từ ngày tạch.'],
+   ['Nguồn giá 2-Step','https://ftmo.com/en/2-step-challenge/'],['Nguồn giới hạn lỗ','https://ftmo.com/en/trading-objectives/'],['Nguồn chia thưởng, mốc rút','https://ftmo.com/en/faq/how-do-i-withdraw-my-profits/'],['Nguồn hoàn phí','https://ftmo.com/en/faq/what-fees-do-you-charge-and-are-they-recurrent/'],
+   ['Nguồn tổng vốn','https://ftmo.com/en/faq/how-many-accounts-can-i-have/'],['Nguồn Scaling Plan','https://ftmo.com/en/reward-growth-and-scaling-plan/'],['Nguồn tỷ giá','https://www.vietcombank.com.vn/en/Personal/Cong-cu-Tien-ich/Ty-gia']];
+  const nb=G1x({col:'FF14304B',fill:'FFFFFFFF',wrap:1,v:'center'});
+  notes.forEach((x,i)=>{const r=63+i;R[r-1]=[X(x[0],b),X(x[1],nb)];sTh.merges.push('B'+r+':D'+r);sTh.rowH[r]=i<8?39.95:21.95})}
+ /* ---- Tong hop FTMO: phần E theo năm (thi liên tục) ---- */
+ {const R=tong.rows;let e0=R.length+2;const c1=3+nc;
+  R[e0-1]=[C('E. THEO NĂM (thi liên tục)','sec')];tong.merges.push('A'+e0+':F'+e0);
+  R[e0]=['Năm','Số lượt thi','PASS 2 vòng','TẠCH V1','TẠCH V2','Tỷ lệ pass'].map(x=>C(x,'th2'));
+  const yrsC=[];if(F.cont.length){const ya=F.cont.map(a=>new Date(a.start).getFullYear());for(let y=Math.min(...ya);y<=Math.max(...ya);y++)yrsC.push(y)}
+  const tot=[0,0,0,0];
+  yrsC.forEach((y,i)=>{const r=e0+2+i,l=F.cont.filter(a=>new Date(a.start).getFullYear()===y),p=l.filter(a=>a.fin==='PASS CẢ 2 VÒNG').length,a1=l.filter(a=>a.fin==='TẠCH VÒNG 1').length,a2=l.filter(a=>a.fin==='TẠCH VÒNG 2').length;
+   tot[0]+=l.length;tot[1]+=p;tot[2]+=a1;tot[3]+=a2;
+   const base=Cn_=>'COUNTIFS('+LC+'$B$4:$B$'+c1+',">="&DATE($A'+r+',1,1),'+LC+'$B$4:$B$'+c1+',"<"&DATE($A'+r+'+1,1,1)'+(Cn_?','+LC+'$Q$4:$Q$'+c1+',"'+Cn_+'"':'')+')';
+   R[r-1]=[C(y,cs('int')),C(l.length,cs('int'),base()),C(p,cs('int'),base('PASS CẢ 2 VÒNG')),C(a1,cs('int'),base('TẠCH VÒNG 1')),C(a2,cs('int'),base('TẠCH VÒNG 2')),C(p+a1+a2?p/(p+a1+a2):'',cs('pct2','center',1),'IF(SUM(C'+r+':E'+r+')=0,"",C'+r+'/SUM(C'+r+':E'+r+'))')]});
+  const rt=e0+2+yrsC.length,ry0=e0+2,ry1=rt-1;
+  R[rt-1]=[C('TỔNG','tot')].concat(['B','C','D','E'].map((c,i)=>C(tot[i],'tot|int',yrsC.length?'SUM('+c+ry0+':'+c+ry1+')':undefined)),[C(tot[1]+tot[2]+tot[3]?tot[1]/(tot[1]+tot[2]+tot[3]):'','tot|pct2','IF(SUM(C'+rt+':E'+rt+')=0,"",C'+rt+'/SUM(C'+rt+':E'+rt+'))')]);
+  R[rt]=[C('Nhóm theo năm bắt đầu thi. Số lượt thi gồm cả lượt chưa xong; tỷ lệ pass chỉ tính các lượt đã có kết quả cuối.','src')];tong.merges.push('A'+(rt+1)+':F'+(rt+1))}
+ sSp.tab='FF00B0F0';sSp.filter='A4:Q'+Math.max(5,spLast);
+
+ for(const x of [tong,rep.Thang,sC,det.Thang,sM])x.grid=false;
+ det.Thang.cf=(det.Thang.cf||[]).concat([{sqref:'A3:I'+Math.max(3,det.Thang.rows.length),expr:'$A3<>$A2',dxf:11,sep:1}]);
+ const order=[tong,rep.Thang,sC,sTh,sSp,sheets[0],perf,ta,ra,tr,pp,rep.Tuan,det.Tuan,det.Thang,rep.Nam,det.Nam,sM,sLe,sLt,sNk,sDt,sNg];
  return{sheets:order,ftmo:F,calc:K}}
 
 /* ---------- hiển thị giá trị ô & CSS (panel) ---------- */
 function dispSerial(v,withTime){const ms=Math.round((v-25569)*864e5),d=new Date(ms);const s=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());return withTime?s+' '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes()):s}
 function disp(c){if(c==null)return{t:'',neg:false};const o=typeof c==='object'?c:{v:c};const v=o.v;if(v==null||v==='')return{t:'',neg:false};if(typeof v==='string')return{t:v,neg:false};if(typeof v==='boolean')return{t:v?'TRUE':'FALSE',neg:false};if(!fin(v))return{t:'—',neg:false};
  const sp=ST[o.s]||{},f=sp.fmt||'gen',ng=v<0;const grp_=(x,d)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
- switch(f){case'dt':return{t:dispSerial(v,true),neg:false};case'd':return{t:dispSerial(v,false),neg:false};
+ switch(f){case'dt':return{t:dispSerial(v,true),neg:false};case'd':return{t:dispSerial(v,false),neg:false};case'dtv':case'dv':{const ms_=Math.round((v-25569)*864e5),d_=new Date(ms_),ds_=pad(d_.getUTCDate())+'/'+pad(d_.getUTCMonth()+1)+'/'+d_.getUTCFullYear();return{t:f==='dv'?ds_:ds_+' '+pad(d_.getUTCHours())+':'+pad(d_.getUTCMinutes()),neg:false}}case'a2':return{t:(ng?'(':'')+grp_(Math.abs(v),2)+(ng?')':''),neg:ng};case'a0':return{t:(ng?'(':'')+grp_(Math.abs(v),0)+(ng?')':''),neg:ng};case'p1':return{t:grp_(v*100,1)+'%',neg:false};
   case'usd2':return{t:(ng?'($':'$')+grp_(Math.abs(v),2)+(ng?')':''),neg:ng};case'usd0':return{t:(ng?'($':'$')+grp_(Math.abs(v),0)+(ng?')':''),neg:ng};
   case'pct1':return{t:grp_(v*100,1)+'%',neg:ng};case'pct2':return{t:grp_(v*100,2)+'%',neg:ng};case'pct0':return{t:grp_(v*100,0)+'%',neg:false};
   case'thou':case'vnd':return{t:grp_(v,0),neg:ng};case'eur':return{t:grp_(v,0)+' €',neg:false};case'int':return{t:grp_(v,0),neg:false};case'n1':return{t:grp_(v,1),neg:ng};case'n2':return{t:grp_(v,2),neg:ng};case'n2neg':return{t:grp_(v,2),neg:ng};case'n3':return{t:grp_(v,3),neg:ng};
   default:return{t:Number.isInteger(v)?String(v):String(+v.toFixed(6)),neg:(f==='gneg')&&ng}}}
 function cssOf(sn){const sp=ST[sn]||{};let s='';if(sp.fill)s+='background:#'+sp.fill.slice(2)+';';if(sp.col)s+='color:#'+sp.col.slice(2)+';';if(sp.b)s+='font-weight:700;';if(sp.sz)s+='font-size:'+Math.round(sp.sz*1.12*10)/10+'px;';if(sp.h)s+='text-align:'+sp.h+';';if(sp.v)s+='vertical-align:'+(sp.v==='center'?'middle':sp.v)+';';if(sp.wrap)s+='white-space:normal;word-break:break-word;';if(sp.bd)s+='border-right:1px solid #b4c0ce;border-bottom:1px solid #b4c0ce;';return s}
-const DXF=[{bg:'#C6EFCE',col:'#006100'},{bg:'#FFC7CE',col:'#9C0006'},{bg:'#FFEB9C',col:'#7F6000'},{col:'#C00000'}];
+const DXF=[{bg:'#C6EFCE',col:'#006100'},{bg:'#FFC7CE',col:'#9C0006'},{bg:'#FFEB9C',col:'#7F6000'},{col:'#C00000'},{bg:'#E2E2E2'},{bg:'#DDEBF7'},{bg:'#FCE4D6'},{bg:'#E2EFDA'},{bg:'#FFF2CC'},{bg:'#EADCF4'},{bg:'#D5F0F0'},{}];
 function cfFor(sh,r,c,text,val){let res=null;for(const cf of sh.cf||[]){const m=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(cf.sqref);if(!m)continue;const cn=s=>{let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n-1};if(c<cn(m[1])||c>cn(m[3])||r+1<+m[2]||r+1>+m[4])continue;
-  let ok_=false;if(cf.type==='cellIs')ok_=typeof val==='number'&&val<0;else{const pf=[...cf.expr.matchAll(/="([^"]+)"/g)].map(x=>x[1]);ok_=pf.some(p=>String(text).startsWith(p))}
+  let ok_=false;if(cf.sep)continue;if(cf.yr!==undefined)ok_=!!cf.rowYears&&cf.rowYears[r]===cf.yr;else if(cf.type==='cellIs')ok_=typeof val==='number'&&val<0;else{const pf=[...cf.expr.matchAll(/="([^"]+)"/g)].map(x=>x[1]);ok_=pf.some(p=>String(text).startsWith(p))}
   if(ok_)res=Object.assign({},res||{},DXF[cf.dxf])}return res}
 
 /* ---------- ghi file XLSX (không cần thư viện) ---------- */
@@ -2555,8 +2828,39 @@ function zip(files){const parts=[],cen=[];let off=0;const u16=v=>[v&255,(v>>>8)&
  let cl=0;for(const p of cen)cl+=p.length;
  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
  return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+
+/* zip nén deflate (bất đồng bộ, dùng CompressionStream; nếu trình duyệt không hỗ trợ thì lưu không nén) */
+async function zipC(files){const parts=[],cen=[];let off=0;const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];const canC=typeof CompressionStream!=='undefined';
+ for(const f of files){const nm=enc.encode(f.name),d=f.data,c=crc32(d);let body=d,method=0;
+  if(canC&&d.length>512){try{const cs_=new Blob([d]).stream().pipeThrough(new CompressionStream('deflate-raw'));const z=new Uint8Array(await new Response(cs_).arrayBuffer());if(z.length<d.length){body=z;method=8}}catch{}}
+  const h=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(method),...u16(0),...u16(0x21),...u32(c),...u32(body.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+  parts.push(h,nm,body);
+  cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(method),...u16(0),...u16(0x21),...u32(c),...u32(body.length),...u32(d.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+  off+=h.length+nm.length+body.length}
+ let cl=0;for(const p of cen)cl+=p.length;
+ const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
+ return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
-function toXlsx(sheets){
+
+/* ---------- biểu đồ (cột nhóm / đường) cho sheet FTMO Sau pass ---------- */
+function anchorXml(c,id,rid){const f=c.from,t=c.to;return '<xdr:twoCellAnchor><xdr:from><xdr:col>'+f[0]+'</xdr:col><xdr:colOff>19050</xdr:colOff><xdr:row>'+f[1]+'</xdr:row><xdr:rowOff>19050</xdr:rowOff></xdr:from><xdr:to><xdr:col>'+t[0]+'</xdr:col><xdr:colOff>'+(c.kind==='bar'?1285875:1333500)+'</xdr:colOff><xdr:row>'+t[1]+'</xdr:row><xdr:rowOff>161925</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="'+id+'" name="'+esc(c.name)+'" title="'+esc(c.title)+'"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId'+rid+'"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>'}
+function chartXml(c){
+ const tx=(sz,b,col)=>'<c:txPr><a:bodyPr rot="-60000000" spcFirstLastPara="1" vertOverflow="ellipsis" vert="horz" wrap="square" anchor="ctr" anchorCtr="1"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="'+sz+'" b="'+b+'" i="0" u="none" strike="noStrike" kern="1200" baseline="0"><a:solidFill><a:srgbClr val="'+col+'"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>';
+ const nofill='<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln><a:effectLst/></c:spPr>';
+ const dl=fmt=>'<c:dLbls><c:numFmt formatCode="'+fmt+'" sourceLinked="0"/>'+nofill+tx(900,0,'404040').replace('rot="-60000000"','rot="0"')+'<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>';
+ const num=(ref,vals,fmt)=>'<c:numRef><c:f>'+esc(ref)+'</c:f><c:numCache><c:formatCode>'+fmt+'</c:formatCode><c:ptCount val="'+vals.length+'"/>'+vals.map((v,i)=>'<c:pt idx="'+i+'"><c:v>'+v+'</c:v></c:pt>').join('')+'</c:numCache></c:numRef>';
+ const cat=c.cat.num?'<c:cat>'+num(c.cat.ref,c.cat.vals,'General')+'</c:cat>':'<c:cat><c:strRef><c:f>'+esc(c.cat.ref)+'</c:f><c:strCache><c:ptCount val="'+c.cat.vals.length+'"/>'+c.cat.vals.map((v,i)=>'<c:pt idx="'+i+'"><c:v>'+esc(v)+'</c:v></c:pt>').join('')+'</c:strCache></c:strRef></c:cat>';
+ const ser=c.ser.map((s,i)=>{const sp=c.kind==='bar'?'<c:spPr><a:solidFill><a:srgbClr val="'+s.color+'"/></a:solidFill><a:ln><a:noFill/></a:ln><a:effectLst/></c:spPr><c:invertIfNegative val="0"/>':'<c:spPr><a:ln w="28575" cap="rnd" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="'+s.color+'"/></a:solidFill><a:prstDash val="solid"/><a:round/></a:ln><a:effectLst/></c:spPr><c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="'+s.color+'"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="'+s.color+'"/></a:solidFill></a:ln></c:spPr></c:marker>';
+  return '<c:ser><c:idx val="'+i+'"/><c:order val="'+i+'"/><c:tx><c:v>'+esc(s.name)+'</c:v></c:tx>'+sp+dl(c.fmt)+cat+'<c:val>'+num(s.ref,s.vals,c.kind==='bar'?'0.0%':c.fmt)+'</c:val>'+(c.kind==='line'?'<c:smooth val="0"/>':'')+'</c:ser>'}).join('');
+ const ax=c.kind==='bar'?[859826183,893461511]:[893588999,893599751];
+ const plot=c.kind==='bar'?'<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>'+ser+'<c:gapWidth val="70"/><c:overlap val="-27"/><c:axId val="'+ax[0]+'"/><c:axId val="'+ax[1]+'"/></c:barChart>':'<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>'+ser+'<c:marker val="1"/><c:axId val="'+ax[0]+'"/><c:axId val="'+ax[1]+'"/></c:lineChart>';
+ const catAx='<c:catAx><c:axId val="'+ax[0]+'"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:noFill/><a:ln w="9525"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln></c:spPr>'+tx(1000,0,'334155')+'<c:crossAx val="'+ax[1]+'"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>';
+ const valAx='<c:valAx><c:axId val="'+ax[1]+'"/><c:scaling><c:orientation val="minMax"/>'+(c.kind==='bar'?'<c:max val="1"/><c:min val="0"/>':'')+'</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:numFmt formatCode="'+(c.kind==='bar'?'0%':'0.0')+'" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'+nofill+tx(1000,0,'334155')+'<c:crossAx val="'+ax[0]+'"/><c:crosses val="autoZero"/><c:crossBetween val="between"/>'+(c.kind==='bar'?'<c:majorUnit val="0.2"/>':'')+'</c:valAx>';
+ const title='<c:title><c:tx><c:rich><a:bodyPr rot="0" spcFirstLastPara="1" vertOverflow="ellipsis" vert="horz" wrap="square" anchor="ctr" anchorCtr="1"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1500" b="1"><a:solidFill><a:srgbClr val="172B46"/></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="vi-VN" sz="1500" b="1"><a:solidFill><a:srgbClr val="172B46"/></a:solidFill></a:rPr><a:t>'+esc(c.title)+'</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>';
+ const legend=c.kind==='bar'?'<c:legend><c:legendPos val="b"/><c:overlay val="0"/>'+nofill+tx(900,0,'595959').replace('rot="-60000000"','rot="0"')+'</c:legend>':'';
+ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:lang val="vi-VN"/><c:roundedCorners val="0"/><c:chart>'+title+'<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>'+plot+catAx+valAx+'<c:spPr><a:noFill/><a:ln w="25400"><a:noFill/></a:ln></c:spPr></c:plotArea>'+legend+'<c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="25400"><a:noFill/></a:ln></c:spPr></c:chartSpace>'}
+const YEARC=['FFE2E2E2','FFDDEBF7','FFFCE4D6','FFE2EFDA','FFFFF2CC','FFEADCF4','FFD5F0F0'];
+function toXlsx(sheets,comp){
  const fonts=[],fills=[],borders=[],numF=[],xfs=[],xmap=new Map();
  const fk=(sz,b,col)=>{b=b?1:0;const k=sz+'|'+b+'|'+(col||'');let i=fonts.findIndex(x=>x.k===k);if(i<0){i=fonts.length;fonts.push({k,x:'<font>'+(b?'<b/>':'')+'<sz val="'+sz+'"/>'+(col?'<color rgb="'+col+'"/>':'')+'<name val="Calibri"/><family val="2"/></font>'})}return i};
  const flk=col=>{if(!col)return 0;let i=fills.findIndex(x=>x.k===col);if(i<0){i=fills.length;fills.push({k:col,x:'<fill><patternFill patternType="solid"><fgColor rgb="'+col+'"/><bgColor indexed="64"/></patternFill></fill>'})}return i+2};
@@ -2569,17 +2873,17 @@ function toXlsx(sheets){
   xfs.push('<xf numFmtId="'+nf+'" fontId="'+fk(sp.sz||12,sp.b,sp.col)+'" fillId="'+flk(sp.fill)+'" borderId="'+(sp.bd?bd():0)+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"'+(al?' applyAlignment="1">'+al+'</xf>':'/>'));xmap.set(name,id);return id};
  fk(12,0,'');
  const shX=[],hdrNames=[];
- sheets.forEach((s,si)=>{const out=['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'];
+ sheets.forEach((s,si)=>{const out=['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'];
   out.push('<sheetPr>'+(s.tab?'<tabColor rgb="'+s.tab+'"/>':'')+'</sheetPr>');
   let maxC=0;const nr=s.rows.length;for(const r of s.rows)if(r&&r.length>maxC)maxC=r.length;
   out.push('<dimension ref="A1:'+colL(Math.max(0,maxC-1))+Math.max(1,nr)+'"/>');
   let pane='';if(s.freeze){const m=/^([A-Z]+)(\d+)$/.exec(s.freeze);let xc=0;for(const ch of m[1])xc=xc*26+ch.charCodeAt(0)-64;xc--;const yr=Number(m[2])-1;pane='<pane'+(xc?' xSplit="'+xc+'"':'')+(yr?' ySplit="'+yr+'"':'')+' topLeftCell="'+s.freeze+'" activePane="'+(xc&&yr?'bottomRight':xc?'topRight':'bottomLeft')+'" state="frozen"/>'}
-  out.push('<sheetViews><sheetView workbookViewId="0"'+(si===0?' tabSelected="1"':'')+' showGridLines="1">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>');
+  out.push('<sheetViews><sheetView'+(s.grid===false?' showGridLines="0"':'')+(si===0?' tabSelected="1"':'')+' workbookViewId="0">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="'+(s.defH||15)+'"/>');
   if(s.widths.length)out.push('<cols>'+s.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>');
   out.push('<sheetData>');
   for(let r=0;r<nr;r++){const row=s.rows[r];const ht=s.rowH[r+1];if(!row&&!ht)continue;out.push('<row r="'+(r+1)+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>');
    if(row)for(let c=0;c<row.length;c++){const cell=row[c];if(cell==null)continue;const o=typeof cell==='object'?cell:{v:cell};const ref=colL(c)+(r+1),stl=sid(o.s),sa=stl?' s="'+stl+'"':'';const v=o.v;
-    if(o.f){if(typeof v==='string')out.push('<c r="'+ref+'"'+sa+' t="str"><f>'+esc(o.f)+'</f><v>'+esc(v)+'</v></c>');else if(fin(v))out.push('<c r="'+ref+'"'+sa+'><f>'+esc(o.f)+'</f><v>'+v+'</v></c>');else out.push('<c r="'+ref+'"'+sa+'><f>'+esc(o.f)+'</f></c>');continue}
+    if(o.f){const ft_=o.arr?'<f t="array" ref="'+ref+'">':'<f>';if(typeof v==='string')out.push('<c r="'+ref+'"'+sa+' t="str">'+ft_+esc(o.f)+'</f><v>'+esc(v)+'</v></c>');else if(fin(v))out.push('<c r="'+ref+'"'+sa+'>'+ft_+esc(o.f)+'</f><v>'+v+'</v></c>');else out.push('<c r="'+ref+'"'+sa+'>'+ft_+esc(o.f)+'</f></c>');continue}
     if(v==null||v===''&&!o.s){continue}
     if(typeof v==='number'){if(fin(v))out.push('<c r="'+ref+'"'+sa+'><v>'+v+'</v></c>');else out.push('<c r="'+ref+'"'+sa+'/>')}
     else if(typeof v==='boolean')out.push('<c r="'+ref+'"'+sa+' t="b"><v>'+(v?1:0)+'</v></c>');
@@ -2590,21 +2894,29 @@ function toXlsx(sheets){
   if(s.filter){out.push('<autoFilter ref="'+s.filter+'"/>');hdrNames.push('<definedName name="_xlnm._FilterDatabase" localSheetId="'+si+'" hidden="1">\''+esc(s.name)+'\'!'+s.filter.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2')+'</definedName>')}
   if(s.merges.length)out.push('<mergeCells count="'+s.merges.length+'">'+s.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>');
   let pr=1;for(const cf of s.cf){out.push('<conditionalFormatting sqref="'+cf.sqref+'">'+(cf.type==='cellIs'?'<cfRule type="cellIs" dxfId="'+cf.dxf+'" priority="'+(pr++)+'" operator="'+cf.op+'"><formula>'+cf.formula+'</formula></cfRule>':'<cfRule type="expression" dxfId="'+cf.dxf+'" priority="'+(pr++)+'"><formula>'+esc(cf.expr)+'</formula></cfRule>')+'</conditionalFormatting>')}
-  out.push('<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>');shX.push(out.join(''))});
+  out.push('<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'+(s.charts&&s.charts.length?'<drawing r:id="rId1"/>':'')+'</worksheet>');shX.push(out.join(''))});
  const dx=c=>'<dxf><fill><patternFill><bgColor rgb="'+c+'"/></patternFill></fill></dxf>';
  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
   +(numF.length?'<numFmts count="'+numF.length+'">'+numF.map((c,i)=>'<numFmt numFmtId="'+(164+i)+'" formatCode="'+esc(c)+'"/>').join('')+'</numFmts>':'')
   +'<fonts count="'+fonts.length+'">'+fonts.map(f=>f.x).join('')+'</fonts><fills count="'+(fills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.map(f=>f.x).join('')+'</fills>'
   +'<borders count="'+(borders.length+1)+'"><border><left/><right/><top/><bottom/><diagonal/></border>'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
   +'<cellXfs count="'+(xfs.length+1)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
-  +'<dxfs count="4">'+dx('FFC6EFCE')+dx('FFFFC7CE')+dx('FFFFEB9C')+'<dxf><font><color rgb="FFC00000"/></font></dxf></dxfs></styleSheet>';
- const wbx='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000"/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(hdrNames.length?'<definedNames>'+hdrNames.join('')+'</definedNames>':'')+'<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+  +'<dxfs count="12">'+dx('FFC6EFCE')+dx('FFFFC7CE')+dx('FFFFEB9C')+'<dxf><font><color rgb="FFC00000"/></font></dxf>'+YEARC.map(c=>'<dxf><fill><patternFill patternType="solid"><fgColor indexed="64"/><bgColor rgb="'+c+'"/></patternFill></fill></dxf>').join('')+'<dxf><border><top style="thin"><color rgb="FF8EA9DB"/></top></border></dxf></dxfs></styleSheet>';
+ const wbx='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000"/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'"'+(s.hidden?' state="hidden"':'')+' r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(hdrNames.length?'<definedNames>'+hdrNames.join('')+'</definedNames>':'')+'<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
  const root='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
  const files=[['[Content_Types].xml',ct],['_rels/.rels',root],['xl/workbook.xml',wbx],['xl/_rels/workbook.xml.rels',rels],['xl/styles.xml',styles]].concat(shX.map((x,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',x]));
- return zip(files.map(([name,t])=>({name,data:enc.encode(t)})))}
-return{build,toXlsx,disp,cssOf,cfFor,calc,ftAll,cycles,lDay,xs,fmtInt,ST,NF,colL,cs,tcs,C,sheet,zip}
+ {let dn=0,cn=0;const ctx=[];sheets.forEach((s,i)=>{if(!s.charts||!s.charts.length)return;dn++;const dr=[],drel=[];
+   s.charts.forEach((c,k)=>{cn++;files.push(['xl/charts/chart'+cn+'.xml',chartXml(c)]);ctx.push('<Override PartName="/xl/charts/chart'+cn+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>');
+    drel.push('<Relationship Id="rId'+(k+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart'+cn+'.xml"/>');dr.push(anchorXml(c,k+2,k+1))});
+   files.push(['xl/drawings/drawing'+dn+'.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'+dr.join('')+'</xdr:wsDr>']);
+   files.push(['xl/drawings/_rels/drawing'+dn+'.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+drel.join('')+'</Relationships>']);
+   files.push(['xl/worksheets/_rels/sheet'+(i+1)+'.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing'+dn+'.xml"/></Relationships>']);
+   ctx.push('<Override PartName="/xl/drawings/drawing'+dn+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>')});
+  if(ctx.length)files[0][1]=files[0][1].replace('</Types>',ctx.join('')+'</Types>')}
+ const fl=files.map(([name,t])=>({name,data:enc.encode(t)}));return comp?zipC(fl):zip(fl)}
+return{build,toXlsx,disp,cssOf,cfFor,calc,ftAll,cycles,lDay,xs,fmtInt,ST,NF,colL,cs,tcs,C,sheet,zip,zipC}
 })();
 
 /* ---- glue: báo cáo Excel đầy đủ (dùng chung dữ liệu cho panel và file .xlsx) ---- */
@@ -2627,10 +2939,10 @@ function rpGet(){const env=rpEnv();if(!env||!env.T.length)return null;const L=en
  if(!S.rpC||S.rpC.key!==key)S.rpC={key,R:RP.build(env)};return S.rpC.R}
 function dlBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 async function exportXlsx(){if(!S.strat){toast('Hãy thêm chiến lược trước.');return}if(!S.met){toast('Backtest đang tính, thử lại sau giây lát.');return}
- toast('Đang lập báo cáo Excel…');await new Promise(r=>setTimeout(r,30));
+ toast('Đang lập báo cáo Excel (22 sheet)…');await new Promise(r=>setTimeout(r,30));
  try{const R=rpGet();if(!R){toast('Chưa có lệnh đã đóng để xuất báo cáo.');return}
   const d=new Date(),nm=(stratTitle()||'Strategy').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^\w.\-]+/g,'_').replace(/^_+|_+$/g,'');
-  dlBlob(RP.toXlsx(R.sheets),nm+'_'+sym().short+'_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.xlsx');toast('Đã xuất '+R.sheets.length+' sheet ra file Excel.')}
+  dlBlob(await RP.toXlsx(R.sheets,true),nm+'_'+sym().short+'_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.xlsx');toast('Đã xuất '+R.sheets.length+' sheet ra file Excel.')}
  catch(e){console.error(e);toast('Lỗi xuất Excel: '+(e&&e.message||e))}}
 /* ---- hiển thị sheet như Excel trong panel ---- */
 function rpMerges(sh){const mm=new Map(),skip=new Set();for(const m of sh.merges){const x=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m);if(!x||x[2]!==x[4])continue;const cn=s=>{let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n-1},r=Number(x[2])-1,c0=cn(x[1]),c1=cn(x[3]);mm.set(r+':'+c0,c1-c0+1);for(let c=c0+1;c<=c1;c++)skip.add(r+':'+c)}return{mm,skip}}
@@ -2656,7 +2968,7 @@ function rpTable(sh,limit){const rows=sh.rows;let nc=sh.widths.length;for(const 
  return tbl}
 function stRp(body){const R=rpGet();body.classList.add('rpmode');
  if(!R){body.append(E2('p','note','Chưa có lệnh đã đóng để lập báo cáo.'));body.style.padding='12px';return}
- body.style.padding='';const names=R.sheets.map(s=>s.name);if(!names.includes(S.rpSheet))S.rpSheet=names[0];if(!S.rpN)S.rpN=300;if(!S.rpZ)S.rpZ=1;
+ body.style.padding='';const vis=R.sheets.filter(s=>!s.hidden),names=vis.map(s=>s.name);if(!names.includes(S.rpSheet))S.rpSheet=names[0];if(!S.rpN)S.rpN=300;if(!S.rpZ)S.rpZ=1;
  const sh=R.sheets.find(s=>s.name===S.rpSheet);
  const top=E2('div','rp-top');const ex=E2('button','btn sm','⤓ Tải Excel (.xlsx)');ex.type='button';ex.addEventListener('click',exportXlsx);
  const nm=E2('b','rp-nm',sh.name),hint=E2('span','rp-hint','Cuộn để xem · kéo mép trên panel để đổi chiều cao · '+fK(sh.rows.length)+' dòng');
@@ -2666,7 +2978,7 @@ function stRp(body){const R=rpGet();body.classList.add('rpmode');
  const box=E2('div','rp-sheet');const tbl=rpTable(sh,S.rpN);tbl.style.zoom=String(S.rpZ);box.append(tbl);
  if(sh.rows.length>S.rpN){const b=E2('button','btn ghost sm','Xem thêm ('+fK(sh.rows.length-S.rpN)+' dòng nữa)');b.type='button';b.style.margin='8px';b.addEventListener('click',()=>{S.rpN+=500;renderStp()});box.append(b)}
  body.append(box);
- const tabs=E2('div','rp-tabs');for(const s of R.sheets){const b=E2('button','rp-tab'+(s.name===S.rpSheet?' on':''),s.name);b.type='button';b.style.setProperty('--tc',s.tab?'#'+s.tab.slice(2):'transparent');b.addEventListener('click',()=>{S.rpSheet=s.name;S.rpN=300;renderStp()});tabs.append(b)}
+ const tabs=E2('div','rp-tabs');for(const s of vis){const b=E2('button','rp-tab'+(s.name===S.rpSheet?' on':''),s.name);b.type='button';b.style.setProperty('--tc',s.tab?'#'+s.tab.slice(2):'transparent');b.addEventListener('click',()=>{S.rpSheet=s.name;S.rpN=300;renderStp()});tabs.append(b)}
  body.append(tabs);const act=tabs.querySelector('.on');if(act)tabs.scrollLeft=Math.max(0,act.offsetLeft-80)}
 
 new ResizeObserver(()=>drawSt()).observe($('stpBody'));
@@ -3582,9 +3894,9 @@ function bchBuild(x,r,bars,res){const P=S.strat.p,sv={bars:S.bars,trades:S.trade
   res.n=r.trades.length;res.net=r.end-r.cap;res.pf=M.A.pf;res.wr=M.A.wr;res.mdd=M.mddp;res.closed=M.all.length;res.halt=r.halt?r.halt.why:'';
   if(!M.all.length)return null;
   const env=rpEnv();if(!env)throw new Error('Không lập được báo cáo');
-  env.props.unshift(['Optimization rank','#'+x.rank+' (file: '+BCH.file+')']);
+  env.scenario='RANK '+x.rank;env.props.unshift(['Optimization rank','#'+x.rank+' (file: '+BCH.file+')']);
   const m=x.m;if(m.net!=null)env.props.push(['Optimization file: Net profit USD',fn(m.net)]);if(m.ftp!=null)env.props.push(['Optimization file: FTMO PASS 2 vòng / lần mua',m.ftp+' / '+(m.ftn==null?'—':m.ftn)]);if(m.n!=null)env.props.push(['Optimization file: Trades',String(m.n)]);
-  return RP.toXlsx(RP.build(env).sheets)}
+  return RP.build(env).sheets}
  finally{S.bars=sv.bars;P.inputs=sv.inputs;S.trades=sv.trades;S.eq=sv.eq;S.bt=sv.bt;S.met=sv.met;S.tp=sv.tp}}
 const bchClean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^\w.\-]+/g,'');
 function bchName(x,stamp){const w=Math.max(3,String(BCH.rows.length).length),ps=BCH.keys.map((k,i)=>bchClean(k)+bchClean(x.vals[i])).join('_');return('Rank'+String(x.rank).padStart(w,'0')+'_'+bchClean(stratTitle()).slice(0,28)+'_'+ps).slice(0,170)+'_'+stamp+'.xlsx'}
@@ -3638,8 +3950,8 @@ async function bchRun(){if(BCH.running){BCH.stop=true;for(const W of BCH.workers
  BCH.fc=()=>finishCheck();
  const pumpBuild=async()=>{if(building)return;building=true;
   try{while(buildQ.length&&!BCH.stop){const x=buildQ.shift();x.status='xl';bchTSoon();await bchTick();
-    try{const res={},blob=bchBuild(x,x.raw,B,res);x.res=res;x.raw=null;
-     if(!blob){x.status='empty'}else{x.file=bchName(x,stamp);await bchWrite(x.file,blob);x.status='ok';BCH.done++}}
+    try{const res={},shs=bchBuild(x,x.raw,B,res);x.res=res;x.raw=null;
+     if(!shs){x.status='empty'}else{const blob=await RP.toXlsx(shs,true);x.file=bchName(x,stamp);await bchWrite(x.file,blob);x.status='ok';BCH.done++}}
     catch(e){x.status='err';x.err=String(e&&e.message||e).slice(0,120);x.raw=null;console.error(e)}
     bchTSoon();await bchTick()}}
   finally{building=false}
