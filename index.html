@@ -456,6 +456,17 @@ dialog input[type=range]{accent-color:var(--okbg)}
 .opt-set{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:10px}.opt-set label.fl{margin:2px 0;font-size:11.5px}.opt-set select,.opt-set input{height:38px}
 .opt-l .chk{font-size:12.5px}
 .gen-t{overflow:auto;max-height:min(60vh,520px)}
+  #dlgBatch{width:min(940px,calc(100vw - 24px))}
+  .bch{padding:0 22px 6px;overflow:auto;flex:1;min-height:0;max-height:calc(100dvh - 190px)}
+  .bch-sec{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px}
+  .bch-sec h6{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .bch-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .bch-row .fl{min-width:130px}
+  .bch .note{white-space:pre-line;margin:6px 0 0}
+  .bch-t{max-height:min(34vh,330px);margin-top:8px}
+  .bch-t td,.bch-t th{white-space:nowrap}
+  .bch-t td:nth-child(2),.bch-t th:nth-child(2){text-align:left}
+  .bch input[type=file]{max-width:100%}
 @media (max-width:900px){
  .main,.main.pine-open,.main.side-off{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 78vh auto auto}
  .rail{grid-column:1;flex-direction:row;border-left:0;border-top:1px solid var(--line);padding:2px 4px;justify-content:center}
@@ -534,7 +545,8 @@ dialog input[type=range]{accent-color:var(--okbg)}
         <button type="button" class="tbtn" id="stpAlert" title="Tạo cảnh báo cho chiến lược" aria-label="Tạo cảnh báo cho chiến lược">⏰</button>
         <button type="button" class="tbtn" id="stpCsv" title="Xuất danh sách lệnh CSV" aria-label="Xuất CSV">⤓</button>
           <button type="button" class="tbtn" id="stpOpt" title="Tối ưu thông số (quét EMA, SL, TP…) rồi xuất Excel">⚙ Tối ưu</button>
-          <button type="button" class="tbtn" id="stpXlsx" title="Xuất báo cáo Excel đầy đủ" aria-label="Xuất Excel">⤓ Excel</button>
+          <button type="button" class="tbtn" id="stpImp" title="Nhập Excel tối ưu → backtest từng rank → lưu mỗi rank 1 file Excel vào thư mục">📥 Rank</button>
+            <button type="button" class="tbtn" id="stpXlsx" title="Xuất báo cáo Excel đầy đủ" aria-label="Xuất Excel">⤓ Excel</button>
       </div>
       <div class="stp-b" id="stpBody" aria-live="polite"></div>
     </div>
@@ -694,9 +706,32 @@ dialog input[type=range]{accent-color:var(--okbg)}
   <dialog id="dlgOpt" class="tvd" aria-labelledby="optTitle">
     <div class="dlg-h"><span id="optTitle">Tối ưu thông số</span><button type="button" class="tbtn" data-close aria-label="Đóng">✕</button></div>
     <div class="opt-grid"><div class="opt-l" id="optL"></div><div class="opt-r" id="optR"></div></div>
-    <div class="dlg-f"><span style="flex:1"></span><button type="button" class="btn ghost" id="optX">⤓ Xuất Excel</button><button type="button" class="btn blue" id="optGo">▶ Chạy tối ưu</button></div>
+    <div class="dlg-f"><span style="flex:1"></span><button type="button" class="btn ghost" id="optImp" title="Nhập lại file Excel tối ưu, chạy backtest đầy đủ từng rank và lưu mỗi rank thành 1 file Excel">📥 Nhập Excel → báo cáo từng rank</button><button type="button" class="btn ghost" id="optX">⤓ Xuất Excel</button><button type="button" class="btn blue" id="optGo">▶ Chạy tối ưu</button></div>
   </dialog>
-  <dialog id="dlgGen" class="tvd" aria-labelledby="genTitle">
+  <dialog id="dlgBatch" class="tvd" aria-labelledby="bchTitle">
+      <div class="dlg-h"><span id="bchTitle">Nhập Excel tối ưu → báo cáo từng rank</span><button type="button" class="tbtn" data-close aria-label="Đóng">✕</button></div>
+      <div class="bch">
+        <div class="bch-sec"><h6>1. File Excel kết quả tối ưu</h6>
+          <div class="bch-row"><input type="file" id="bchFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><span class="hint" id="bchFileMsg"></span></div>
+          <div class="note" id="bchInfo"></div></div>
+        <div class="bch-sec"><h6>2. Số rank muốn xuất</h6>
+          <div class="bch-row"><label class="fl">Số rank (từ rank 1)<input type="number" id="bchN" min="1" step="1" value="10"></label>
+            <button type="button" class="btn ghost sm" data-bn="1">Top 1</button><button type="button" class="btn ghost sm" data-bn="5">Top 5</button><button type="button" class="btn ghost sm" data-bn="10">Top 10</button><button type="button" class="btn ghost sm" data-bn="30">Top 30</button><button type="button" class="btn ghost sm" id="bchAll">Tất cả</button>
+            <span class="hint" id="bchNHint"></span></div></div>
+        <div class="bch-sec"><h6>3. Thư mục lưu file Excel</h6>
+          <div class="bch-row"><button type="button" class="btn ghost" id="bchDir">📁 Chọn thư mục…</button><span id="bchDirName" class="hint">Chưa chọn thư mục</span>
+            <label class="chk" id="bchZipW" style="margin-left:auto"><input type="checkbox" id="bchZip"> Không chọn thư mục – gói tất cả vào 1 file ZIP</label></div>
+          <div class="note" id="bchDirNote"></div></div>
+        <div class="bch-sec"><h6>4. Cách chạy</h6>
+          <div class="note" id="bchPlan" style="margin:0 0 6px"></div>
+          <label class="chk"><input type="checkbox" id="bchSparse"> ⚡ Chế độ siêu tốc (bỏ qua nến nhàn rỗi, kết quả giống hệt chế độ thường)</label>
+          <label class="chk" style="margin-top:6px"><input type="checkbox" id="bchSum" checked> Xuất thêm file tổng hợp (so sánh kết quả file Excel tối ưu với backtest đầy đủ)</label></div>
+        <div class="prog"><i id="bchBar"></i></div><div class="note" id="bchMsg" style="margin:0 0 6px"></div>
+        <div class="opt-t bch-t" id="bchT"></div>
+      </div>
+      <div class="dlg-f"><span style="flex:1"></span><button type="button" class="btn ghost" data-close>Đóng</button><button type="button" class="btn blue" id="bchGo" disabled>▶ Chạy backtest đầy đủ &amp; lưu Excel từng rank</button></div>
+    </dialog>
+    <dialog id="dlgGen" class="tvd" aria-labelledby="genTitle">
     <div class="dlg-h"><span id="genTitle"></span><button type="button" class="tbtn" data-close aria-label="Close">✕</button></div>
     <div class="dlg-b" id="genBody" style="display:block"></div>
   </dialog>
@@ -2569,7 +2604,7 @@ function toXlsx(sheets){
  const root='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
  const files=[['[Content_Types].xml',ct],['_rels/.rels',root],['xl/workbook.xml',wbx],['xl/_rels/workbook.xml.rels',rels],['xl/styles.xml',styles]].concat(shX.map((x,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',x]));
  return zip(files.map(([name,t])=>({name,data:enc.encode(t)})))}
-return{build,toXlsx,disp,cssOf,cfFor,calc,ftAll,cycles,lDay,xs,fmtInt,ST,NF,colL,cs,tcs,C,sheet}
+return{build,toXlsx,disp,cssOf,cfFor,calc,ftAll,cycles,lDay,xs,fmtInt,ST,NF,colL,cs,tcs,C,sheet,zip}
 })();
 
 /* ---- glue: báo cáo Excel đầy đủ (dùng chung dữ liệu cho panel và file .xlsx) ---- */
@@ -3443,6 +3478,201 @@ async function optRun3(plan){const keys=plan.keys,nk=keys.length,dims=plan.dims,
  end('⚙ Tối ưu 3 bước xong: '+fK(cr.t3.c1)+' thô + '+fK(cr.t3.c2)+' tinh + '+fK(cr.t3.c3)+' kiểm chứng trong '+fmtDur((Date.now()-t0)/1000))}
 $('optGo').addEventListener('click',optRun);$('optX').addEventListener('click',optXlsx);
 tg('stpOpt',openOpt);tg('btnOpt',openOpt);
+/* ================= NHẬP EXCEL TỐI ƯU → BACKTEST ĐẦY ĐỦ TỪNG RANK → LƯU MỖI RANK 1 FILE EXCEL VÀO THƯ MỤC ================= */
+const BCH={err:'',rows:null,keys:[],meta:null,file:'',dir:null,dirName:'',items:[],running:false,stop:false,workers:[],t0:0,zipList:null,done:0,fin:false};
+const bchTick=()=>new Promise(r=>setTimeout(r,0));
+const bchXu=s=>String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d)).replace(/&amp;/g,'&');
+const bchAttrs=s=>{const o={};for(const m of String(s).matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g))o[m[1]]=m[2];return o};
+const bchCol=r=>{let n=0;for(const ch of r)n=n*26+ch.charCodeAt(0)-64;return n-1};
+/* ---- đọc .xlsx (zip + XML) không cần thư viện ---- */
+function bchZipIndex(buf){const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);let e=-1;for(let i=buf.length-22;i>=Math.max(0,buf.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+ if(e<0)throw new Error('Không phải file Excel (.xlsx) hợp lệ.');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const td=new TextDecoder(),map=new Map();
+ for(let k=0;k<n;k++){if(p+46>buf.length||dv.getUint32(p,true)!==0x02014b50)break;const method=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);map.set(td.decode(buf.subarray(p+46,p+46+nl)),{method,csz,lo});p+=46+nl+xl+cl}return map}
+async function bchZipGet(buf,en){const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength),nl=dv.getUint16(en.lo+26,true),xl=dv.getUint16(en.lo+28,true),st=en.lo+30+nl+xl,data=buf.subarray(st,st+en.csz);
+ if(en.method===0)return data;if(en.method!==8)throw new Error('Kiểu nén của file Excel không được hỗ trợ.');
+ if(typeof DecompressionStream==='undefined')throw new Error('Trình duyệt chưa hỗ trợ đọc .xlsx – hãy dùng Chrome hoặc Edge bản mới.');
+ const rs=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(rs).arrayBuffer())}
+function bchParseSheet(xml,ss,maxRows){const rows=[],rx=/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;let m;
+ while((m=rx.exec(xml))){const ra=bchAttrs(m[1]),ri=ra.r?Number(ra.r)-1:rows.length,arr=[];
+  if(m[2]){const cx=/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;let c;
+   while((c=cx.exec(m[2]))){const a=bchAttrs(c[1]),ref=/^([A-Z]+)/.exec(a.r||'');if(!ref)continue;const ci=bchCol(ref[1]),body=c[2]||'';let v=null;
+    if(a.t==='inlineStr'){v=bchXu([...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join(''))}
+    else{const vm=/<v>([\s\S]*?)<\/v>/.exec(body);if(vm){const raw=vm[1];if(a.t==='s')v=ss[Number(raw)]??'';else if(a.t==='str'||a.t==='e')v=bchXu(raw);else if(a.t==='b')v=raw==='1';else{const x=Number(raw);v=Number.isFinite(x)?x:bchXu(raw)}}}
+    arr[ci]=v}}
+  rows[ri]=arr;if(ri+1>=maxRows)break}
+ return rows}
+const BCH_MH=['FTMO PASS 2 vòng','Lần mua challenge','Tạch V1','Tạch V2','Chưa xong','Tỷ lệ pass %','Net profit USD','Net %','Profit factor','Win rate %','Trades','Max drawdown %','Net / Max DD','Stopped by'];
+async function bchRead(file){const buf=new Uint8Array(await file.arrayBuffer()),idx=bchZipIndex(buf),td=new TextDecoder(),get=async nm=>{const e=idx.get(nm);return e?td.decode(await bchZipGet(buf,e)):null};
+ const wb=await get('xl/workbook.xml');if(!wb)throw new Error('Không đọc được workbook trong file Excel.');
+ const rels=(await get('xl/_rels/workbook.xml.rels'))||'',relMap={};for(const m of rels.matchAll(/<Relationship\b([^>]*?)\/?>/g)){const a=bchAttrs(m[1]);relMap[a.Id]=a.Target}
+ const sheets=[...wb.matchAll(/<sheet\b([^>]*?)\/?>/g)].map(m=>{const a=bchAttrs(m[1]);return{name:bchXu(a.name||''),rid:a['r:id']||a.id}});
+ const pathOf=sh=>{const t=(relMap[sh.rid]||'').replace(/^\//,'');return t.startsWith('xl/')?t:'xl/'+t};
+ const ssx=await get('xl/sharedStrings.xml'),ss=[];if(ssx)for(const m of ssx.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g))ss.push(bchXu([...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
+ const so=sheets.find(x=>/^optimization$/i.test(x.name))||sheets[0],sset=sheets.find(x=>/^settings$/i.test(x.name));if(!so)throw new Error('File Excel không có sheet nào.');
+ const xo=await get(pathOf(so));if(!xo)throw new Error('Không đọc được sheet "'+so.name+'".');
+ const raw=bchParseSheet(xo,ss,300000),hdr=(raw[0]||[]).map(x=>x==null?'':String(x));
+ const pi=hdr.findIndex((h,i)=>i>=1&&BCH_MH.includes(h));if(pi<1)throw new Error('File không đúng định dạng xuất từ cửa sổ "Tối ưu thông số" (không thấy các cột kết quả). Hãy chọn đúng file Optimization_….xlsx.');
+ const keys=hdr.slice(1,pi),hx=n=>hdr.indexOf(n),rows=[];
+ for(let r=1;r<raw.length;r++){const a=raw[r];if(!a)continue;const rank=Number(a[0]);if(!Number.isFinite(rank))continue;const vals=keys.map((k,i)=>Number(a[1+i]));if(vals.some(v=>!Number.isFinite(v)))continue;
+  const g=n=>{const i=hx(n),v=i>=0?a[i]:null;return typeof v==='number'?v:null};
+  rows.push({rank,vals,m:{ftp:g('FTMO PASS 2 vòng'),ftn:g('Lần mua challenge'),ftr:g('Tỷ lệ pass %'),net:g('Net profit USD'),netPct:g('Net %'),pf:g('Profit factor'),wr:g('Win rate %'),n:g('Trades'),mdd:g('Max drawdown %')}})}
+ if(!rows.length)throw new Error('File không có dòng kết quả nào.');rows.sort((a,b)=>a.rank-b.rank);
+ const meta={fixed:{},raw:{}};if(sset){const xs=await get(pathOf(sset));if(xs){for(const a of bchParseSheet(xs,ss,5000)){if(!a||a[0]==null)continue;const k=String(a[0]),v=a[1]==null?'':String(a[1]);meta.raw[k]=v;if(k.startsWith('Fixed '))meta.fixed[k.slice(6)]=v}}}
+ meta.strategy=meta.raw['Strategy']||'';meta.symTf=meta.raw['Symbol / timeframe']||'';meta.range=meta.raw['Data range']||'';meta.barsUsed=Number(String(meta.raw['Bars used']||'').replace(/[^\d]/g,''))||0;
+ return{rows,keys,meta}}
+/* ---- giao diện ---- */
+const bchDirOK=()=>typeof window.showDirectoryPicker==='function';
+function bchK(){const v=Math.floor(Number($('bchN').value));return Math.max(0,Math.min(BCH.rows?BCH.rows.length:0,Number.isFinite(v)?v:0))}
+function bchZipMode(){return !bchDirOK()||$('bchZip').checked}
+function bchGoState(){const b=$('bchGo');if(BCH.running){b.disabled=false;b.textContent='■ Dừng';b.classList.remove('blue');return}b.classList.add('blue');b.textContent='▶ Chạy backtest đầy đủ & lưu Excel từng rank';b.disabled=!(BCH.rows&&bchK()>=1&&(bchZipMode()||BCH.dir))}
+function bchPlanUpd(){const e=$('bchPlan');if(!e)return;if(!isPine()||!S.pineMeta||!S.bars.length){e.textContent='Cần có chiến lược Pine đang chạy trên biểu đồ.';return}
+ const K=bchK()||1,N=S.bars.length;let M;try{M=optMemPlan(N,Math.min(optWantW(),K))}catch(err){e.textContent='Không đọc được script: '+(err.message||err);return}
+ if(M.probeErr){e.textContent='Script lỗi khi chạy thử: '+M.probeErr;return}
+ let sp='';if(OPT.sparse&&BCH.keys.length){try{const r=PINE.sparsePlan(pineAst(S.strat.p.code||''),BCH.keys);sp=r&&r.ok?'⚡ Siêu tốc: BẬT':'⚡ Siêu tốc: không dùng được ('+((r&&r.reason)||'script không phù hợp')+') – chạy chế độ thường'}catch{}}else if(!OPT.sparse)sp='⚡ Siêu tốc: tắt';
+ const W=M.reducedN?1:Math.max(1,Math.min(M.W,K));
+ e.textContent='Backtest đầy đủ trên toàn bộ '+fK(N)+' nến đang tải (không giới hạn khoảng thời gian), '+W+' luồng chạy song song, RAM ước tính ~'+fGB(M.per*W)+' (giới hạn '+OPT.ram+' GB trong cửa sổ Tối ưu).'+(M.reducedN?'\n⚠ Giới hạn RAM không đủ cho '+fK(N)+' nến – sẽ chạy 1 luồng. Tăng "Giới hạn RAM cho tối ưu" ở cửa sổ Tối ưu nếu máy còn nhiều RAM.':'')+(sp?'\n'+sp:'')}
+function bchUI(){const has=!!BCH.rows,info=$('bchInfo');
+ $('bchFileMsg').textContent=BCH.file||'';$('bchSparse').checked=!!OPT.sparse;
+ if(!has){info.textContent=BCH.err?'⛔ '+BCH.err:'Chọn file Excel đã xuất từ cửa sổ "Tối ưu thông số" (có sheet Optimization và Settings).';$('bchNHint').textContent=''}
+ else{const m=BCH.meta,L=[],R=BCH.rows;L.push('Đọc được '+fK(R.length)+' rank (#'+R[0].rank+' → #'+R[R.length-1].rank+') · thông số: '+BCH.keys.join(', '));
+  if(m.strategy||m.symTf)L.push('Tối ưu cho: '+(m.strategy||'—')+' · '+(m.symTf||'—')+(m.barsUsed?' · '+fK(m.barsUsed)+' nến':'')+(m.range?' · '+m.range:''));
+  const bad=BCH.keys.filter(k=>!(S.pineMeta&&S.pineMeta.inputs&&S.pineMeta.inputs.some(x=>x.key===k)));
+  if(bad.length)L.push('⛔ Script hiện tại không có input: '+bad.join(', ')+' – hãy mở đúng chiến lược đã tối ưu.');
+  if(m.strategy&&isPine()&&m.strategy!==stratTitle())L.push('⚠ Chiến lược trên biểu đồ ("'+stratTitle()+'") khác chiến lược trong file ("'+m.strategy+'").');
+  if(m.symTf&&m.symTf!==sym().short+' '+(TFL[S.tf]||S.tf))L.push('⚠ Mã/khung hiện tại ('+sym().short+' '+(TFL[S.tf]||S.tf)+') khác file ('+m.symTf+').');
+  if(m.barsUsed&&S.bars.length<m.barsUsed*0.995)L.push('⚠ Đang tải '+fK(S.bars.length)+' nến, file dùng '+fK(m.barsUsed)+' nến – khi chạy sẽ hỏi tải thêm lịch sử để backtest đủ dữ liệu.');
+  info.textContent=L.join('\n');$('bchNHint').textContent='Tối đa '+fK(R.length)+' rank trong file';$('bchN').max=R.length}
+ const dn=$('bchDirName'),note=$('bchDirNote');
+ if(bchDirOK()){dn.textContent=BCH.dir?'Đã chọn: '+BCH.dirName:'Chưa chọn thư mục';$('bchZipW').hidden=false;
+  note.textContent='Chrome/Edge không cho chọn trực tiếp các thư mục hệ thống (Downloads, Documents, Desktop). Hãy tạo sẵn thư mục con (ví dụ Downloads\\Rank_Excel) rồi chọn thư mục đó. Các file được ghi thẳng vào thư mục, không hỏi lại từng file.'}
+ else{dn.textContent='Trình duyệt không hỗ trợ chọn thư mục';$('bchZipW').hidden=true;$('bchDir').disabled=true;note.textContent='Hãy dùng Chrome hoặc Edge để chọn thư mục. Với trình duyệt này, mọi file Excel sẽ được gói vào 1 file ZIP và tải về thư mục Downloads.'}
+ $('bchDir').disabled=!bchDirOK()||BCH.running;$('bchFile').disabled=BCH.running;$('bchN').disabled=BCH.running;$('bchZip').disabled=BCH.running;$('bchSparse').disabled=BCH.running;$('bchSum').disabled=BCH.running;
+ document.querySelectorAll('[data-bn],#bchAll').forEach(b=>b.disabled=BCH.running||!has);
+ bchPlanUpd();bchGoState();bchTable();bchProg()}
+const BCH_ST={wait:'Chờ',run:'Đang backtest…',xl:'Đang lập Excel…',ok:'✓ Đã lưu',empty:'Không có lệnh – bỏ qua',err:'✗ Lỗi',skip:'Đã dừng'};
+function bchTable(){const t=$('bchT');if(!t)return;t.replaceChildren();const it=BCH.items;if(!it.length){t.hidden=true;return}t.hidden=false;
+ const tb=E2('table'),th=E2('thead'),hr=E2('tr');for(const x of['Rank','Thông số','Trạng thái','Lệnh (file → mới)','Net USD (file → mới)','Thời gian'])hr.append(E2('th',null,x));th.append(hr);tb.append(th);const bd=E2('tbody');
+ const act=it.findIndex(x=>x.status==='run'||x.status==='xl'),from=BCH.running&&act>=0&&it.length>300?Math.max(0,Math.min(it.length-300,act-100)):0,to=Math.min(it.length,from+300);
+ for(let i=from;i<to;i++){const x=it[i],tr=E2('tr');tr.append(E2('td',null,'#'+x.rank),E2('td',null,BCH.keys.map((k,q)=>k+' '+x.vals[q]).join(' · ')));
+  const sc=x.status==='ok'?'pos':x.status==='err'?'neg':'';tr.append(E2('td',sc,(BCH_ST[x.status]||x.status)+(x.status==='err'&&x.err?': '+x.err:'')));
+  const hasR=x.res!=null,nm=hasR&&x.m.n!=null?(x.res.n===x.m.n):null,fm=hasR&&x.m.net!=null?Math.abs(x.res.net-x.m.net)<=Math.max(1,Math.abs(x.m.net)*1e-6):null;
+  tr.append(E2('td',nm===false?'neg':null,x.m.n!=null?fK(x.m.n)+(hasR?' → '+fK(x.res.n)+(nm?' ✓':' ⚠'):''):hasR?'→ '+fK(x.res.n):'—'),E2('td',fm===false?'neg':null,x.m.net!=null?fK(Math.round(x.m.net))+(hasR?' → '+fK(Math.round(x.res.net))+(fm?' ✓':' ⚠'):''):hasR?'→ '+fK(Math.round(x.res.net)):'—'),E2('td',null,x.ms?(x.ms<10000?(x.ms/1000).toFixed(1)+' giây':fmtDur(x.ms/1000)):''));bd.append(tr)}
+ tb.append(bd);t.append(tb);if(to<it.length)t.append(E2('p','note','… và '+fK(it.length-to+from)+' rank khác (chỉ hiện 300 dòng quanh rank đang chạy).'))}
+let bchTT=0;function bchTSoon(){if(bchTT)return;bchTT=setTimeout(()=>{bchTT=0;bchTable();bchProg()},350)}
+function bchProg(){const bar=$('bchBar'),msg=$('bchMsg');if(!bar||!msg)return;const it=BCH.items,K=it.length;if(!K){bar.style.width='0';msg.textContent='';return}
+ const d=BCH.done,pc=Math.min(100,d/K*100);bar.style.width=pc+'%';const el_=(Date.now()-BCH.t0)/1000;
+ if(BCH.running){const rate=d/Math.max(.001,el_),eta=rate>0?(K-d)/rate:NaN;msg.textContent='Đã lưu '+d+' / '+K+' rank · '+fmtDur(el_)+(d?' · còn ~'+fmtDur(eta):'')+' · '+(BCH.W||1)+' luồng · '+(BCH.dir&&!BCH.zipMode?'thư mục "'+BCH.dirName+'"':'gói ZIP')}
+ else if(BCH.fin)msg.textContent=BCH.finMsg||''}
+function bchTitleSet(t){const e=$('bchMsg');if(e)e.textContent=t}
+/* ---- worker chạy backtest đầy đủ cho từng rank (dữ liệu cột nạp 1 lần, mỗi job 1 bộ thông số) ---- */
+function bchWorkerMain(){var cols=null,ast=null,base=null,keys=null;
+ self.onmessage=function(ev){var d=ev.data;
+  if(d.type==='init'){cols={t:d.t,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v};d.t=d.o=d.h=d.l=d.c=d.v=null;try{ast=PINE.parse(d.code)}catch(e){self.postMessage({type:'err',msg:String(e.message||e)});return}base=d.opt;keys=d.keys;if(base.spUse)base.sparse={sweep:keys};self.postMessage({type:'ready'});return}
+  if(d.type==='job'){var t0=Date.now();try{var opt=Object.assign({},base,{inputs:Object.assign({},base.inputs,d.inputs),cols:cols}),r=PINE.run(ast,null,opt);
+   var out={trades:r.trades,eq:r.eq,end:r.end,mdd:r.mdd,open:r.open,cap:r.cap,qType:r.qType,qVal:r.qVal,eqb:r.eqb,ev:r.ev,props:r.props,halt:r.halt,sp:r.sp,sparseWhy:r.sparseWhy};
+   self.postMessage({type:'done',id:d.id,r:out,ms:Date.now()-t0},out.eqb?[out.eqb.buffer]:[])}
+  catch(e){self.postMessage({type:'fail',id:d.id,msg:String(e&&e.message||e)})}}}}
+function bchWorkerSrc(){return'self.PINE_MAX_MS=3600000;\n'+document.getElementById('pineSrc').textContent+'\n;('+bchWorkerMain.toString()+')();'}
+/* ---- lập báo cáo Excel đầy đủ cho 1 rank (dùng đúng bộ máy của nút "Excel") ---- */
+function bchBuild(x,r,bars,res){const P=S.strat.p,sv={bars:S.bars,trades:S.trades,eq:S.eq,bt:S.bt,met:S.met,tp:S.tp,inputs:P.inputs};
+ try{S.bars=bars;P.inputs=x.full;S.tp={mode:'chart',from:'',to:''};S.trades=r.trades;S.eq=r.eq;
+  const qd=r.qType==='percent_of_equity'?fn(r.qVal,0)+'% vốn':r.qType==='cash'?fn(r.qVal)+' USD':fn(r.qVal,r.qVal%1?2:0)+' (cố định)';
+  S.bt={end:r.end,mdd:r.mdd,open:r.open,cap:r.cap,q:qd,eqb:r.eqb,ev:r.ev,props:r.props,t0:bars[0].t,halt:r.halt};
+  const M=calcMet();S.met=M;if(!M)throw new Error('Không tính được thống kê');
+  res.n=r.trades.length;res.net=r.end-r.cap;res.pf=M.A.pf;res.wr=M.A.wr;res.mdd=M.mddp;res.closed=M.all.length;res.halt=r.halt?r.halt.why:'';
+  if(!M.all.length)return null;
+  const env=rpEnv();if(!env)throw new Error('Không lập được báo cáo');
+  env.props.unshift(['Optimization rank','#'+x.rank+' (file: '+BCH.file+')']);
+  const m=x.m;if(m.net!=null)env.props.push(['Optimization file: Net profit USD',fn(m.net)]);if(m.ftp!=null)env.props.push(['Optimization file: FTMO PASS 2 vòng / lần mua',m.ftp+' / '+(m.ftn==null?'—':m.ftn)]);if(m.n!=null)env.props.push(['Optimization file: Trades',String(m.n)]);
+  return RP.toXlsx(RP.build(env).sheets)}
+ finally{S.bars=sv.bars;P.inputs=sv.inputs;S.trades=sv.trades;S.eq=sv.eq;S.bt=sv.bt;S.met=sv.met;S.tp=sv.tp}}
+const bchClean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/[^\w.\-]+/g,'');
+function bchName(x,stamp){const w=Math.max(3,String(BCH.rows.length).length),ps=BCH.keys.map((k,i)=>bchClean(k)+bchClean(x.vals[i])).join('_');return('Rank'+String(x.rank).padStart(w,'0')+'_'+bchClean(stratTitle()).slice(0,28)+'_'+ps).slice(0,170)+'_'+stamp+'.xlsx'}
+async function bchWrite(name,blob){if(BCH.dir&&!BCH.zipMode){const fh=await BCH.dir.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();return}BCH.zipList.push({name,data:new Uint8Array(await blob.arrayBuffer())})}
+function bchSummary(stamp,B){const{sheet,C,tcs}=RP,keys=BCH.keys,hdr=['Rank',...keys,'Số lệnh (file Excel)','Số lệnh (backtest đầy đủ)','Net USD (file Excel)','Net USD (backtest đầy đủ)','Chênh lệch Net','Khớp với file tối ưu','Profit factor','Tỷ lệ thắng %','Max DD %','FTMO PASS 2 vòng (file)','Lần mua challenge (file)','Pass % (file)','File Excel','Thời gian backtest (giây)','Ghi chú'];
+ const sh=sheet('Tong hop rank',{widths:[8,...keys.map(()=>13),13,13,17,17,15,14,11,11,10,13,13,10,60,13,34],freeze:'B2',rowH:{1:46}});sh.rows[0]=hdr.map(h=>C(h,'th'));sh.tab='FF92D050';
+ BCH.items.forEach((x,i)=>{const b=i%2===0?0:1,r=x.res,m=x.m,ok=r&&(m.net!=null?Math.abs(r.net-m.net)<=Math.max(1,Math.abs(m.net)*1e-6):true)&&(m.n!=null?r.n===m.n:true),
+  note=x.status==='ok'?(r&&r.halt?'Dừng do '+r.halt:''):x.status==='empty'?'Không có lệnh nào':x.status==='err'?'Lỗi: '+(x.err||''):BCH_ST[x.status];
+  sh.rows.push([C(x.rank,tcs('int','center',b)),...x.vals.map(v=>C(v,tcs('gen','center',b))),C(m.n==null?'':m.n,tcs('int','right',b)),C(r?r.n:'',tcs('int','right',b)),C(m.net==null?'':+m.net.toFixed(2),tcs('n2neg','right',b)),C(r?+r.net.toFixed(2):'',tcs('n2neg','right',b)),C(r&&m.net!=null?+(r.net-m.net).toFixed(2):'',tcs('n2neg','right',b)),C(r?(ok?'KHỚP':'LỆCH'):'',tcs('gen','center',b)),C(r&&Number.isFinite(r.pf)?+r.pf.toFixed(3):'',tcs('n3','right',b)),C(r&&Number.isFinite(r.wr)?+r.wr.toFixed(2):'',tcs('n2','right',b)),C(r&&Number.isFinite(r.mdd)?+r.mdd.toFixed(2):'',tcs('n2','right',b)),C(m.ftp==null?'':m.ftp,tcs('int','center',b)),C(m.ftn==null?'':m.ftn,tcs('int','center',b)),C(m.ftr==null?'':+m.ftr.toFixed(1),tcs('n1','center',b)),C(x.file||'',tcs('gen','left',b)),C(x.ms?+(x.ms/1000).toFixed(1):'',tcs('n1','right',b)),C(note,tcs('gen','left',b))])});
+ sh.filter='A1:'+RP.colL(hdr.length-1)+(BCH.items.length+1);
+ const st=sheet('Thong tin chay',{widths:[40,80]}),R=st.rows;R[0]=[C('name','th'),C('value','th')];const add=(a,b)=>R.push([C(a,'lbl'),C(String(b),'valL')]);
+ add('Chiến lược',stratTitle());add('Mã / khung',sym().short+' '+(TFL[S.tf]||S.tf));add('Số nến backtest (toàn bộ)',fK(B.length));add('Khoảng dữ liệu',tFull(B[0].t)+' → '+tFull(B[B.length-1].t));add('File Excel tối ưu',BCH.file);
+ add('File tối ưu: chiến lược',BCH.meta.strategy||'—');add('File tối ưu: số nến',BCH.meta.barsUsed?fK(BCH.meta.barsUsed):'—');add('File tối ưu: khoảng dữ liệu',BCH.meta.range||'—');add('Số rank đã chọn',BCH.items.length);add('Số rank đã lưu Excel',BCH.items.filter(x=>x.status==='ok').length);
+ add('Số rank lệch so với file tối ưu',BCH.items.filter(x=>x.res&&((x.m.n!=null&&x.res.n!==x.m.n)||(x.m.net!=null&&Math.abs(x.res.net-x.m.net)>Math.max(1,Math.abs(x.m.net)*1e-6)))).length);
+ add('Chế độ siêu tốc',OPT.sparse?'bật (tự tắt nếu script không phù hợp)':'tắt');add('Số luồng',BCH.W||1);add('Thời gian chạy (giây)',Math.round((Date.now()-BCH.t0)/1000));add('Thư mục / ZIP',BCH.zipMode?'ZIP':BCH.dirName);
+ for(const[k,v]of Object.entries(BCH.fixedRaw))add('Input cố định '+k,v);
+ return RP.toXlsx([sh,st])}
+/* ---- chạy ---- */
+async function bchRun(){if(BCH.running){BCH.stop=true;for(const W of BCH.workers){try{W.w.terminate()}catch{}}BCH.workers=[];$('bchGo').disabled=true;$('bchGo').textContent='Đang dừng…';if(BCH.fc&&!(BCH.isBuilding&&BCH.isBuilding()))BCH.fc();return}
+ if(!isPine()||!S.pineMeta){toast('Cần chiến lược Pine đang chạy trên biểu đồ');return}if(!BCH.rows){toast('Hãy chọn file Excel trước');return}const K=bchK();if(K<1){toast('Nhập số rank từ 1 trở lên');return}
+ if(!bchZipMode()&&!BCH.dir){toast('Hãy chọn thư mục lưu trước');return}
+ const metaIn=(S.pineMeta.inputs||[]),miss=BCH.keys.filter(k=>!metaIn.some(x=>x.key===k));if(miss.length){toast('Script không có input: '+miss.join(', '));return}
+ if(BCH.meta.strategy&&BCH.meta.strategy!==stratTitle()&&!confirm('File Excel được tối ưu cho "'+BCH.meta.strategy+'" nhưng chiến lược trên biểu đồ là "'+stratTitle()+'". Vẫn tiếp tục?'))return;
+ /* đủ dữ liệu? */
+ if(BCH.meta.barsUsed&&S.bars.length<BCH.meta.barsUsed*0.995&&['bnf','bns','td','gh'].includes(sym().src)&&!S.noOlder&&confirm('Đang tải '+fK(S.bars.length)+' nến, file Excel tối ưu dùng '+fK(BCH.meta.barsUsed)+' nến.\nTải thêm lịch sử cho đủ trước khi backtest?')){
+  BCH.running=true;BCH.stop=false;bchGoState();bchTitleSet('Đang tải thêm lịch sử…');for(let k=0;k<600&&S.olderBusy;k++)await sleep(100);try{await loadAll()}catch{}for(let k=0;k<36000&&S.olderBusy;k++)await sleep(100);BCH.running=false}
+ const P=S.strat.p,B=S.bars.slice(),N=B.length;if(N<100){toast('Chưa có đủ dữ liệu');bchUI();return}
+ let M;try{M=optMemPlan(N,Math.min(optWantW(),K))}catch(e){toast('Không đọc được script: '+(e.message||e));return}if(M.probeErr){toast('Script lỗi khi chạy thử: '+M.probeErr);return}
+ let W=M.reducedN?1:Math.max(1,Math.min(M.W,K));if(M.reducedN&&!confirm('Giới hạn RAM '+OPT.ram+' GB không đủ cho '+fK(N)+' nến nên chỉ chạy được 1 luồng (chậm hơn). Tiếp tục?'))return;
+ OPT.sparse=$('bchSparse').checked;optSave();
+ /* thông số cố định lấy từ file Excel (đúng lúc tối ưu), ép kiểu theo script */
+ const fixed={},fixedRaw=BCH.meta.fixed;for(const x of metaIn){if(BCH.keys.includes(x.key))continue;const raw=fixedRaw[x.key];if(raw===undefined)continue;
+  if(x.type==='int'||x.type==='float'){const v=Number(String(raw).replace(',','.'));if(Number.isFinite(v))fixed[x.key]=v}else if(x.type==='bool')fixed[x.key]=String(raw).toLowerCase()==='true';else fixed[x.key]=raw}
+ BCH.fixedRaw=fixedRaw;const baseIn={...(P.inputs||{}),...fixed};
+ const stamp=(()=>{const d=new Date();return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'_'+pad2(d.getHours())+pad2(d.getMinutes())})();
+ BCH.zipMode=bchZipMode();BCH.zipList=[];BCH.stop=false;BCH.fin=false;BCH.finMsg='';BCH.done=0;BCH.W=W;BCH.t0=Date.now();
+ BCH.items=BCH.rows.slice(0,K).map(r=>{const rv={};BCH.keys.forEach((k,i)=>rv[k]=r.vals[i]);return{rank:r.rank,vals:r.vals,m:r.m,rv,full:{...baseIn,...rv},status:'wait',res:null,ms:0,file:'',err:''}});
+ const items=BCH.items;BCH.running=true;bchUI();
+ const baseOpt={inputs:baseIn,cap:S.risk.cap,forceCap:false,props:P.props||null,from:0,to:0,spread:S.risk.spread,mintick:Math.pow(10,-sym().dec),tf:TFL[S.tf],ticker:sym().short,fast:true,rec:true,spUse:!!OPT.sparse,pruneFrac:0};
+ let url;try{url=URL.createObjectURL(new Blob([bchWorkerSrc()],{type:'text/javascript'}))}catch{toast('Trình duyệt không cho tạo worker');BCH.running=false;bchUI();return}
+ let qi=0,fails=0,building=false,finished=false;const buildQ=[],ws=[];BCH.workers=ws;BCH.isBuilding=()=>building;
+ const finishCheck=async()=>{if(finished)return;const pend=items.some(x=>x.status==='wait'||x.status==='run'||x.status==='xl');if(!BCH.stop&&pend)return;finished=true;
+  for(const w of ws){try{w.w.terminate()}catch{}}BCH.workers=[];try{URL.revokeObjectURL(url)}catch{}
+  const nOk=items.filter(x=>x.status==='ok').length,nBad=items.filter(x=>x.res&&((x.m.n!=null&&x.res.n!==x.m.n)||(x.m.net!=null&&Math.abs(x.res.net-x.m.net)>Math.max(1,Math.abs(x.m.net)*1e-6)))).length;
+  if(BCH.stop)for(const x of items)if(x.status==='wait'||x.status==='run'||x.status==='xl')x.status='skip';
+  try{if($('bchSum').checked&&items.some(x=>x.res)){bchTitleSet('Đang lập file tổng hợp…');await bchTick();await bchWrite('_TongHop_Rank_'+stamp+'.xlsx',bchSummary(stamp,B))}
+   if(BCH.zipMode&&BCH.zipList.length){dlBlob(RP.zip(BCH.zipList),'Rank_Excel_'+stamp+'.zip')}}catch(e){BCH.finMsg='Lỗi ghi file tổng hợp/ZIP: '+(e.message||e)}
+  BCH.running=false;BCH.fin=true;const el_=(Date.now()-BCH.t0)/1000;
+  BCH.finMsg=(BCH.finMsg?BCH.finMsg+'\n':'')+(BCH.stop?'Đã dừng. ':'Xong. ')+'Đã lưu '+nOk+' / '+items.length+' file Excel '+(BCH.zipMode?'trong file ZIP đã tải về':'vào thư mục "'+BCH.dirName+'"')+' · '+fmtDur(el_)+(nBad?' · ⚠ '+nBad+' rank lệch so với file tối ưu (xem file tổng hợp)':' · tất cả khớp với file tối ưu');
+  status('📥 '+BCH.finMsg.split('\n').pop(),'warn');toast(BCH.finMsg.split('\n').pop());bchUI()};
+ BCH.fc=()=>finishCheck();
+ const pumpBuild=async()=>{if(building)return;building=true;
+  try{while(buildQ.length&&!BCH.stop){const x=buildQ.shift();x.status='xl';bchTSoon();await bchTick();
+    try{const res={},blob=bchBuild(x,x.raw,B,res);x.res=res;x.raw=null;
+     if(!blob){x.status='empty'}else{x.file=bchName(x,stamp);await bchWrite(x.file,blob);x.status='ok';BCH.done++}}
+    catch(e){x.status='err';x.err=String(e&&e.message||e).slice(0,120);x.raw=null;console.error(e)}
+    bchTSoon();await bchTick()}}
+  finally{building=false}
+  finishCheck()};
+ const dispatch=W_=>{if(BCH.stop||!W_.ready||W_.busy||qi>=items.length)return;const i=qi++,x=items[i];W_.busy=true;W_.cur=i;x.status='run';x.t0=Date.now();W_.w.postMessage({type:'job',id:i,inputs:x.rv});bchTSoon()};
+ const abort=msg=>{if(BCH.stop)return;toast(msg);BCH.finMsg=msg;BCH.stop=true;for(const w of ws){try{w.w.terminate()}catch{}}BCH.workers=[];if(!building)finishCheck()};
+ let src=optColsOf(B,0,N),bootN=0;
+ const bootOne=()=>{if(BCH.stop||bootN>=W){src=null;return}const idx=bootN++,wk=new Worker(url),X={w:wk,busy:false,ready:false,cur:-1};ws.push(X);
+  const last=idx===W-1,arr=last?src:{t:src.t.slice(),o:src.o.slice(),h:src.h.slice(),l:src.l.slice(),c:src.c.slice(),v:src.v.slice()};
+  wk.onmessage=ev=>{const d=ev.data;
+   if(d.type==='ready'){X.ready=true;dispatch(X);setTimeout(bootOne,0)}
+   else if(d.type==='done'){const x=items[d.id];X.busy=false;x.raw=d.r;x.ms=d.ms;buildQ.push(x);dispatch(X);pumpBuild()}
+   else if(d.type==='fail'){const x=items[d.id];X.busy=false;x.status='err';x.err=d.msg.slice(0,120);bchTSoon();dispatch(X);if(!building)pumpBuild()}
+   else if(d.type==='err')abort('Lỗi Pine: '+d.msg)};
+  wk.onerror=e=>{e.preventDefault&&e.preventDefault();abort('Lỗi worker: '+(e.message||'không rõ'))};
+  wk.postMessage({type:'init',n:N,code:P.code,opt:baseOpt,keys:BCH.keys,t:arr.t,o:arr.o,h:arr.h,l:arr.l,c:arr.c,v:arr.v},[arr.t.buffer,arr.o.buffer,arr.h.buffer,arr.l.buffer,arr.c.buffer,arr.v.buffer]);if(last)src=null};
+ bootOne()}
+async function bchPickDir(){if(!bchDirOK()){toast('Trình duyệt không hỗ trợ chọn thư mục – hãy dùng Chrome/Edge');return}
+ let h;try{try{h=await window.showDirectoryPicker({id:'xt4rank',mode:'readwrite',startIn:'downloads'})}catch(e){if(e&&e.name==='TypeError')h=await window.showDirectoryPicker({mode:'readwrite'});else throw e}}
+ catch(e){if(e&&e.name==='AbortError')return;toast('Không chọn được thư mục ('+(e&&e.name||'lỗi')+'). Nếu đang mở trong khung xem trước, hãy mở bằng trình duyệt; hoặc tích "gói vào 1 file ZIP".');return}
+ try{if(h.queryPermission&&(await h.queryPermission({mode:'readwrite'}))!=='granted'&&h.requestPermission&&(await h.requestPermission({mode:'readwrite'}))!=='granted'){toast('Chưa được cấp quyền ghi vào thư mục này');return}}catch{}
+ BCH.dir=h;BCH.dirName=h.name||'(thư mục đã chọn)';bchUI()}
+async function bchLoadFile(f){if(!f)return;$('bchInfo').textContent='Đang đọc '+f.name+'…';try{const R=await bchRead(f);BCH.err='';BCH.rows=R.rows;BCH.keys=R.keys;BCH.meta=R.meta;BCH.file=f.name;BCH.items=[];BCH.fin=false;BCH.done=0;const n=Math.min(10,R.rows.length);$('bchN').value=n;bchUI();toast('Đã đọc '+fK(R.rows.length)+' rank từ file Excel')}
+ catch(e){BCH.rows=null;BCH.file='';BCH.items=[];BCH.err=String(e&&e.message||e);bchUI()}}
+function openBatch(){if(!isPine()||!S.pineMeta){toast('Cần chiến lược Pine đang chạy trên biểu đồ để chạy lại các rank');return}if(!S.bars.length){toast('Chưa có dữ liệu giá');return}bchUI();openDlg($('dlgBatch'))}
+$('bchFile').addEventListener('change',e=>{const f=e.target.files[0];bchLoadFile(f);e.target.value=''});
+$('bchN').addEventListener('input',()=>{bchPlanUpd();bchGoState()});
+document.querySelectorAll('[data-bn]').forEach(b=>b.addEventListener('click',()=>{$('bchN').value=Math.min(Number(b.dataset.bn),BCH.rows?BCH.rows.length:0);bchPlanUpd();bchGoState()}));
+$('bchAll').addEventListener('click',()=>{if(BCH.rows){$('bchN').value=BCH.rows.length;bchPlanUpd();bchGoState()}});
+$('bchDir').addEventListener('click',bchPickDir);$('bchZip').addEventListener('change',()=>{bchGoState()});$('bchGo').addEventListener('click',bchRun);
+$('bchSparse').addEventListener('change',()=>{OPT.sparse=$('bchSparse').checked;OPT.rate=0;optSave();bchPlanUpd()});
+tg('optImp',openBatch);tg('stpImp',openBatch);
+
 
 /* ================= ALERTS PANEL (kiểu TradingView) ================= */
 const ICN={plus:SVGI('<path d="M12 5v14M5 12h14"/>'),search:SVGI('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'),sort:SVGI('<path d="M7 5v14M7 19l-3-3M7 19l3-3M14 7h6M14 12h4M14 17h2"/>'),dots:SVGI('<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'),broom:SVGI('<path d="M14 4l6 6M12 8l4 4-6 6-6-1-1-6z"/><path d="M5 19l4-4"/>'),play:SVGI('<path d="M8 5l11 7-11 7z"/>'),pause:SVGI('<path d="M8 5v14M16 5v14"/>'),edit:SVGI('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),del:SVGI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
